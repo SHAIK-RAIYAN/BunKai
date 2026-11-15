@@ -72,11 +72,13 @@ export function AtmosphereSection() {
             src="/images/noir-reading.jpg"
             alt="A solitary reader in a quiet, atmospheric interior"
             aspectRatio="aspect-[16/11] sm:aspect-[16/10]"
-            stripCount={22}
+            stripCount={16}
             direction="fan"
-            scaleFrom={1.3}
+            scaleFrom={1.12}
             scaleTo={1}
-            scrub={0.9}
+            scrub={0.35}
+            startTrigger="top 85%"
+            endTrigger="center 60%"
             className="w-full"
           />
         </motion.div>

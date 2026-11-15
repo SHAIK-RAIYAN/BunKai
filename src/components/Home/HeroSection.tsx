@@ -99,11 +99,13 @@ export function HeroSection({
             src="/images/golden-ratio-fresco.jpg"
             alt="A quiet reading moment beneath a starry night sky"
             aspectRatio="aspect-[16/9]"
-            stripCount={20}
+            stripCount={16}
             direction="fan"
-            scaleFrom={1.4}
+            scaleFrom={1.12}
             scaleTo={1}
-            scrub={1}
+            scrub={0.35}
+            startTrigger="top 85%"
+            endTrigger="center 60%"
             priority
             className="w-full"
           />

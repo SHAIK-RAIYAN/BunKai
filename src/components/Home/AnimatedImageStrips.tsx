@@ -28,10 +28,10 @@ export function AnimatedImageStrips({
   stripCount: customStripCount,
   scaleFrom = 1.12,
   scaleTo = 1.0,
-  scrub = 1.0,
+  scrub = 0.35,
   direction: _direction = 'fan',
   startTrigger = 'top 85%',
-  endTrigger = 'bottom 40%',
+  endTrigger = 'center 60%',
   className = '',
   imgClassName = '',
   aspectRatio = 'aspect-[16/9]',
@@ -151,11 +151,11 @@ export function AnimatedImageStrips({
           y: 0,
           opacity: 1,
           stagger: {
-            each: 0.02,
+            each: 0.008,
             from: 'start',
           },
-          ease: 'power2.inOut',
-          duration: 1,
+          ease: 'power2.out',
+          duration: 0.6,
         },
         0
       )
@@ -169,7 +169,7 @@ export function AnimatedImageStrips({
         {
           scale: scaleTo,
           ease: 'power2.out',
-          duration: 1.15,
+          duration: 0.65,
         },
         0
       )
