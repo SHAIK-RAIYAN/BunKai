@@ -5,9 +5,9 @@ const DIST_DIR = path.resolve('dist')
 const PUBLIC_DIR = path.resolve('public')
 const BASE_URL = 'https://bunkai-reader.vercel.app'
 
-// Common CSS style block for fast first paint on crawlable shells
+// Scoped CSS style block for fast first paint on crawlable shells without leaking into the React application
 const CRITICAL_CSS = `
-  body {
+  body.seo-page {
     margin: 0;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     background-color: #0c0c0e;
@@ -19,13 +19,22 @@ const CRITICAL_CSS = `
     max-width: 920px;
     margin: 0 auto;
     padding: 3rem 1.5rem 6rem;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: #e4e4e7;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
   }
-  .seo-header {
+  .seo-container header,
+  .seo-container main,
+  .seo-container footer {
+    display: block;
+  }
+  .seo-container .seo-header {
     border-bottom: 1px solid rgba(255,255,255,0.1);
     padding-bottom: 2rem;
     margin-bottom: 2.5rem;
   }
-  .seo-logo {
+  .seo-container .seo-logo {
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
@@ -35,7 +44,7 @@ const CRITICAL_CSS = `
     font-size: 1.25rem;
     margin-bottom: 1.5rem;
   }
-  h1 {
+  .seo-container h1 {
     font-size: 2.25rem;
     font-weight: 700;
     line-height: 1.25;
@@ -43,48 +52,48 @@ const CRITICAL_CSS = `
     margin: 0 0 1rem;
     letter-spacing: -0.025em;
   }
-  h2 {
+  .seo-container h2 {
     font-size: 1.5rem;
     font-weight: 600;
     color: #f4f4f5;
     margin: 2.5rem 0 1rem;
     letter-spacing: -0.02em;
   }
-  h3 {
+  .seo-container h3 {
     font-size: 1.15rem;
     font-weight: 600;
     color: #e4e4e7;
     margin: 1.5rem 0 0.5rem;
   }
-  p {
+  .seo-container p {
     margin: 0 0 1.25rem;
     color: #a1a1aa;
     font-size: 1.05rem;
   }
-  p.lead {
+  .seo-container p.lead {
     font-size: 1.2rem;
     color: #d4d4d8;
     line-height: 1.7;
   }
-  ul, ol {
+  .seo-container ul, .seo-container ol {
     margin: 0 0 1.5rem 1.5rem;
     color: #a1a1aa;
     font-size: 1.05rem;
   }
-  li {
+  .seo-container li {
     margin-bottom: 0.5rem;
   }
-  strong {
+  .seo-container strong {
     color: #f4f4f5;
   }
-  code {
+  .seo-container code {
     background: rgba(255,255,255,0.08);
     padding: 0.2rem 0.4rem;
     border-radius: 4px;
     font-size: 0.9em;
     color: #e4e4e7;
   }
-  .seo-cta-box {
+  .seo-container .seo-cta-box {
     margin: 2.5rem 0;
     padding: 2rem;
     background: rgba(255,255,255,0.03);
@@ -92,7 +101,7 @@ const CRITICAL_CSS = `
     border-radius: 12px;
     text-align: center;
   }
-  .seo-cta-btn {
+  .seo-container .seo-cta-btn {
     display: inline-block;
     background: #ffffff;
     color: #0c0c0e;
@@ -103,65 +112,65 @@ const CRITICAL_CSS = `
     margin-top: 1rem;
     transition: opacity 0.15s;
   }
-  .seo-cta-btn:hover {
+  .seo-container .seo-cta-btn:hover {
     opacity: 0.9;
   }
-  .seo-table {
+  .seo-container .seo-table {
     width: 100%;
     border-collapse: collapse;
     margin: 2rem 0;
     font-size: 0.95rem;
   }
-  .seo-table th, .seo-table td {
+  .seo-container .seo-table th, .seo-container .seo-table td {
     padding: 0.75rem 1rem;
     text-align: left;
     border-bottom: 1px solid rgba(255,255,255,0.1);
   }
-  .seo-table th {
+  .seo-container .seo-table th {
     color: #ffffff;
     font-weight: 600;
     background: rgba(255,255,255,0.04);
   }
-  .seo-table td {
+  .seo-container .seo-table td {
     color: #a1a1aa;
   }
-  .seo-faq-item {
+  .seo-container .seo-faq-item {
     margin-bottom: 1.5rem;
     padding-bottom: 1.25rem;
     border-bottom: 1px solid rgba(255,255,255,0.06);
   }
-  .seo-faq-q {
+  .seo-container .seo-faq-q {
     font-size: 1.15rem;
     font-weight: 600;
     color: #ffffff;
     margin: 0 0 0.5rem;
   }
-  .seo-faq-a {
+  .seo-container .seo-faq-a {
     margin: 0;
     color: #a1a1aa;
     line-height: 1.6;
   }
-  .seo-footer {
+  .seo-container .seo-footer {
     border-top: 1px solid rgba(255,255,255,0.1);
     margin-top: 4rem;
     padding-top: 2rem;
     font-size: 0.9rem;
     color: #71717a;
   }
-  .seo-nav-links {
+  .seo-container .seo-nav-links {
     display: flex;
     flex-wrap: wrap;
     gap: 1rem;
     margin-top: 1rem;
   }
-  .seo-nav-links a {
+  .seo-container .seo-nav-links a {
     color: #a1a1aa;
     text-decoration: none;
   }
-  .seo-nav-links a:hover {
+  .seo-container .seo-nav-links a:hover {
     color: #ffffff;
   }
-  .seo-badge {
+  .seo-container .seo-badge {
     display: inline-block;
     padding: 0.25rem 0.75rem;
     background: rgba(255,255,255,0.1);
@@ -884,6 +893,9 @@ function renderPage(templateHtml, page) {
   let html = templateHtml.replace(/<title>.*?<\/title>/s, '')
   html = html.replace('</head>', `${headTags}\n</head>`)
   html = html.replace('<div id="root"></div>', crawlableBody)
+  if (!isSpaRoot) {
+    html = html.replace('<body', '<body class="seo-page"')
+  }
 
   return html
 }
