@@ -13,7 +13,7 @@ export function PhilosophyManifesto() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.2 }}
           transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
-          className="relative isolate aspect-[4/5] w-full overflow-hidden sm:aspect-[16/9] lg:aspect-[2/1]"
+          className="relative isolate aspect-[4/5] rounded-2xl w-full  sm:aspect-[16/9] lg:aspect-[2/1]"
         >
           {/* Monochrome artwork */}
           <img
@@ -21,7 +21,7 @@ export function PhilosophyManifesto() {
             alt="A solitary figure beneath an expansive night sky"
             loading="lazy"
             decoding="async"
-            className="absolute inset-0 h-full w-full object-cover object-center contrast-[1.08] brightness-[0.72]"
+            className="absolute rounded-xl inset-0 h-full w-full object-cover object-center contrast-[1.08] brightness-[0.72]"
           />
 
           {/* Readability gradient, without a visible image frame */}
@@ -35,7 +35,7 @@ export function PhilosophyManifesto() {
           />
 
           {/* Arrow integrated into the composition */}
-          <div className="absolute right-5 top-6 z-20 hidden sm:block md:right-10 md:top-10">
+          <div className="absolute -right-5 top-6 z-20 hidden sm:block md:-right-10 md:-top-32">
             <CurvedArrow
               label="Keep what you read, yours."
               direction="down-left"

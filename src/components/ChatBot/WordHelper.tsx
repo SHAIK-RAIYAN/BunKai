@@ -1,20 +1,20 @@
-import { useState, useRef, useEffect, useCallback } from 'react'
-import { motion, AnimatePresence } from 'motion/react'
 import {
-  BookOpen,
-  Volume2,
-  Copy,
-  Check,
-  RotateCcw,
-  X,
   ArrowUp,
+  BookOpen,
+  Check,
+  Copy,
+  RotateCcw,
   Search,
+  Volume2,
+  X,
 } from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTheme } from '../../context/ThemeContext'
 import {
   queryWordHelper,
-  type WordHelperResponse,
   type WordDefinitionResult,
+  type WordHelperResponse,
 } from '../../services/dictionaryService'
 import type {
   ModelInitProgress,
@@ -93,7 +93,7 @@ export function WordHelper() {
       }
       import('../../services/localLlmService.ts')
         .then((m) => m.interruptLocalLlm())
-        .catch(() => {})
+        .catch(() => { })
     }
   }, [])
 
@@ -207,17 +207,16 @@ export function WordHelper() {
           onClick={() => setIsOpen((prev) => !prev)}
           whileHover={{ scale: 1.03 }}
           whileTap={{ scale: 0.97 }}
-          className={`flex items-center gap-2 px-3.5 py-2.5 rounded-full border shadow-lg backdrop-blur-md transition-colors text-xs font-medium ${
-            isOpen
-              ? isLight
-                ? 'bg-zinc-900 text-white border-zinc-900'
-                : 'bg-white text-zinc-950 border-white'
-              : isOled
-                ? 'bg-black text-zinc-200 border-white/15 hover:border-white/35 hover:text-white'
-                : isLight
-                  ? 'bg-white text-zinc-800 border-zinc-300 hover:border-zinc-400 hover:text-black'
-                  : 'bg-zinc-950 text-zinc-300 border-zinc-800 hover:border-zinc-700 hover:text-white'
-          }`}
+          className={`flex items-center gap-2 px-3.5 py-2.5 rounded-full border shadow-lg backdrop-blur-md transition-colors text-xs font-medium ${isOpen
+            ? isLight
+              ? 'bg-zinc-900 text-white border-zinc-900'
+              : 'bg-white text-zinc-950 border-white'
+            : isOled
+              ? 'bg-black text-zinc-200 border-white/15 hover:border-white/35 hover:text-white'
+              : isLight
+                ? 'bg-white text-zinc-800 border-zinc-300 hover:border-zinc-400 hover:text-black'
+                : 'bg-zinc-950 text-zinc-300 border-zinc-800 hover:border-zinc-700 hover:text-white'
+            }`}
           aria-label={isOpen ? 'Close Word Helper' : 'Open Word Helper (Dictionary)'}
           title="Word Helper (Dictionary & Reading Clarification)"
         >
@@ -225,8 +224,8 @@ export function WordHelper() {
             <X size={15} />
           ) : (
             <>
-              <BookOpen size={15} className="opacity-80" />
-              <span className="hidden sm:inline">Word Helper</span>
+              <BookOpen size={15}  />
+
             </>
           )}
         </motion.button>
@@ -240,28 +239,20 @@ export function WordHelper() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 12, scale: 0.98 }}
             transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
-            className={`fixed sm:bottom-20 sm:right-6 bottom-0 right-0 left-0 sm:left-auto w-full sm:w-[380px] h-[520px] max-h-[85vh] flex flex-col rounded-t-2xl sm:rounded-2xl border shadow-2xl backdrop-blur-xl overflow-hidden z-50 ${
-              isOled
-                ? 'bg-black/95 border-white/15 text-zinc-100'
-                : isLight
-                  ? 'bg-white/95 border-zinc-200 text-zinc-900'
-                  : 'bg-zinc-950/95 border-zinc-800 text-zinc-100'
-            }`}
+            className={`fixed sm:bottom-20 sm:right-6 bottom-0 right-0 left-0 sm:left-auto w-full sm:w-[380px] h-[520px] max-h-[85vh] flex flex-col rounded-t-2xl sm:rounded-2xl border shadow-2xl backdrop-blur-xl overflow-hidden z-50 ${isOled
+              ? 'bg-black/95 border-white/15 text-zinc-100'
+              : isLight
+                ? 'bg-white/95 border-zinc-200 text-zinc-900'
+                : 'bg-zinc-950/95 border-zinc-800 text-zinc-100'
+              }`}
           >
             {/* Minimal Editorial Header */}
             <div
-              className={`px-4 py-3 border-b flex items-center justify-between transition-colors ${
-                isLight ? 'border-zinc-150 bg-zinc-50/50' : 'border-white/10 bg-white/[0.02]'
-              }`}
+              className={`px-4 py-3 border-b flex items-center justify-between transition-colors ${isLight ? 'border-zinc-150 bg-zinc-50/50' : 'border-white/10 bg-white/[0.02]'
+                }`}
             >
-              <div className="flex items-center gap-2">
-                <BookOpen size={15} className="opacity-70" />
-                <div>
-                  <h3 className="text-xs font-semibold tracking-tight font-serif uppercase">
-                    Word Helper
-                  </h3>
-                  <p className="text-[10px] opacity-50">Reading Dictionary & Clarifier</p>
-                </div>
+              <div className="flex items-center">
+                <BookOpen size={15}  />
               </div>
 
               <div className="flex items-center gap-1">
@@ -306,11 +297,10 @@ export function WordHelper() {
                       <button
                         key={idx}
                         onClick={() => handleSubmit(item.query)}
-                        className={`w-full px-3 py-2 rounded-lg text-left border transition-all text-xs flex items-center justify-between group active:scale-[0.99] ${
-                          isLight
-                            ? 'bg-zinc-50 border-zinc-200 hover:bg-zinc-100 hover:border-zinc-300'
-                            : 'bg-white/[0.03] border-white/10 hover:bg-white/[0.07] hover:border-white/20'
-                        }`}
+                        className={`w-full px-3 py-2 rounded-lg text-left border transition-all text-xs flex items-center justify-between group active:scale-[0.99] ${isLight
+                          ? 'bg-zinc-50 border-zinc-200 hover:bg-zinc-100 hover:border-zinc-300'
+                          : 'bg-white/[0.03] border-white/10 hover:bg-white/[0.07] hover:border-white/20'
+                          }`}
                       >
                         <span className="truncate opacity-85">{item.label}</span>
                         <Search
@@ -346,11 +336,10 @@ export function WordHelper() {
               {/* Model Download & Initialization Progress State */}
               {downloadProgress && (
                 <div
-                  className={`p-3.5 rounded-xl border space-y-2.5 ${
-                    isLight
-                      ? 'bg-zinc-50 border-zinc-200'
-                      : 'bg-white/[0.04] border-white/10'
-                  }`}
+                  className={`p-3.5 rounded-xl border space-y-2.5 ${isLight
+                    ? 'bg-zinc-50 border-zinc-200'
+                    : 'bg-white/[0.04] border-white/10'
+                    }`}
                 >
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-medium">Initializing Local AI</span>
@@ -362,9 +351,8 @@ export function WordHelper() {
                   {/* Progress Bar */}
                   <div className="w-full h-1.5 bg-current/10 rounded-full overflow-hidden">
                     <div
-                      className={`h-full transition-all duration-200 ${
-                        isLight ? 'bg-zinc-900' : 'bg-white'
-                      }`}
+                      className={`h-full transition-all duration-200 ${isLight ? 'bg-zinc-900' : 'bg-white'
+                        }`}
                       style={{ width: `${Math.round(downloadProgress.progress * 100)}%` }}
                     />
                   </div>
@@ -389,16 +377,14 @@ export function WordHelper() {
 
             {/* Input Form Footer */}
             <div
-              className={`p-3 border-t transition-colors ${
-                isLight ? 'border-zinc-150 bg-zinc-50/50' : 'border-white/10 bg-white/[0.02]'
-              }`}
+              className={`p-3 border-t transition-colors ${isLight ? 'border-zinc-150 bg-zinc-50/50' : 'border-white/10 bg-white/[0.02]'
+                }`}
             >
               <div
-                className={`relative flex items-center rounded-xl border transition-all ${
-                  isLight
-                    ? 'bg-white border-zinc-300 focus-within:border-zinc-900'
-                    : 'bg-black/50 border-white/15 focus-within:border-white/40'
-                }`}
+                className={`relative flex items-center rounded-xl border transition-all ${isLight
+                  ? 'bg-white border-zinc-300 focus-within:border-zinc-900'
+                  : 'bg-black/50 border-white/15 focus-within:border-white/40'
+                  }`}
               >
                 <textarea
                   ref={inputRef}
@@ -413,11 +399,10 @@ export function WordHelper() {
                 <button
                   onClick={() => handleSubmit()}
                   disabled={!input.trim() || isLoading}
-                  className={`absolute right-1.5 p-1.5 rounded-lg transition-all disabled:opacity-20 disabled:cursor-not-allowed ${
-                    isLight
-                      ? 'bg-zinc-900 text-white hover:bg-black'
-                      : 'bg-white text-zinc-950 hover:bg-zinc-200'
-                  }`}
+                  className={`absolute right-1.5 p-1.5 rounded-lg transition-all disabled:opacity-20 disabled:cursor-not-allowed ${isLight
+                    ? 'bg-zinc-900 text-white hover:bg-black'
+                    : 'bg-white text-zinc-950 hover:bg-zinc-200'
+                    }`}
                   aria-label="Search"
                   title="Submit (Enter)"
                 >
@@ -425,10 +410,6 @@ export function WordHelper() {
                 </button>
               </div>
 
-              <div className="mt-1.5 flex items-center justify-between text-[10px] opacity-40 px-1 font-mono">
-                <span>Reading dictionary & context</span>
-                <span>Enter ↵</span>
-              </div>
             </div>
           </motion.div>
         )}
@@ -451,11 +432,10 @@ function renderDictionaryResponse(
   if (resp.type === 'out-of-scope') {
     return (
       <div
-        className={`p-3 rounded-lg border text-xs leading-relaxed ${
-          isLight
-            ? 'bg-zinc-50 border-zinc-200 text-zinc-700'
-            : 'bg-white/[0.03] border-white/10 text-zinc-300'
-        }`}
+        className={`p-3 rounded-lg border text-xs leading-relaxed ${isLight
+          ? 'bg-zinc-50 border-zinc-200 text-zinc-700'
+          : 'bg-white/[0.03] border-white/10 text-zinc-300'
+          }`}
       >
         <span className="font-medium block mb-1">Scope note</span>
         <p className="opacity-90">{resp.message}</p>
@@ -467,11 +447,10 @@ function renderDictionaryResponse(
   if (resp.type === 'webgpu-unavailable') {
     return (
       <div
-        className={`p-3 rounded-lg border text-xs leading-relaxed ${
-          isLight
-            ? 'bg-zinc-50 border-zinc-200 text-zinc-700'
-            : 'bg-white/[0.03] border-white/10 text-zinc-300'
-        }`}
+        className={`p-3 rounded-lg border text-xs leading-relaxed ${isLight
+          ? 'bg-zinc-50 border-zinc-200 text-zinc-700'
+          : 'bg-white/[0.03] border-white/10 text-zinc-300'
+          }`}
       >
         <span className="font-medium block mb-1">WebGPU Required for Sentences</span>
         <p className="opacity-90">{resp.message}</p>
@@ -483,11 +462,10 @@ function renderDictionaryResponse(
   if (resp.type === 'error') {
     return (
       <div
-        className={`p-3 rounded-lg border text-xs leading-relaxed ${
-          isLight
-            ? 'bg-zinc-50 border-zinc-200 text-zinc-700'
-            : 'bg-white/[0.03] border-white/10 text-zinc-300'
-        }`}
+        className={`p-3 rounded-lg border text-xs leading-relaxed ${isLight
+          ? 'bg-zinc-50 border-zinc-200 text-zinc-700'
+          : 'bg-white/[0.03] border-white/10 text-zinc-300'
+          }`}
       >
         <p className="opacity-90">{resp.message}</p>
       </div>
@@ -503,11 +481,10 @@ function renderDictionaryResponse(
 
     return (
       <div
-        className={`p-3.5 rounded-xl border space-y-2.5 ${
-          isLight
-            ? 'bg-white border-zinc-200 shadow-xs'
-            : 'bg-white/[0.03] border-white/10 shadow-sm'
-        }`}
+        className={`p-3.5 rounded-xl border space-y-2.5 ${isLight
+          ? 'bg-white border-zinc-200 shadow-xs'
+          : 'bg-white/[0.03] border-white/10 shadow-sm'
+          }`}
       >
         <div className="flex items-start justify-between border-b pb-2 border-inherit">
           <div>
@@ -574,11 +551,10 @@ function renderDictionaryResponse(
 
     return (
       <div
-        className={`p-3.5 rounded-xl border space-y-2.5 ${
-          isLight
-            ? 'bg-white border-zinc-200 shadow-xs'
-            : 'bg-white/[0.03] border-white/10 shadow-sm'
-        }`}
+        className={`p-3.5 rounded-xl border space-y-2.5 ${isLight
+          ? 'bg-white border-zinc-200 shadow-xs'
+          : 'bg-white/[0.03] border-white/10 shadow-sm'
+          }`}
       >
         <div className="flex items-start justify-between border-b pb-2 border-inherit">
           <span className="text-[10px] font-mono uppercase tracking-wider opacity-50">

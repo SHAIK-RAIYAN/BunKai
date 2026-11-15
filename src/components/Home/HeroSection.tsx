@@ -97,7 +97,7 @@ export function HeroSection({
         >
           <AnimatedImageStrips
             src="/images/golden-ratio-fresco.jpg"
-            alt="Classical architectural artwork exploring proportion and geometry"
+            alt="A quiet reading moment beneath a starry night sky"
             aspectRatio="aspect-[16/9]"
             stripCount={20}
             direction="fan"
