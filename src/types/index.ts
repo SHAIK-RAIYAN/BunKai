@@ -2,7 +2,7 @@ export type ThemeMode = 'light' | 'dark' | 'oled'
 
 export type EpubReadingMode = 'paginated' | 'continuous'
 
-export type PdfAppearanceMode = 'original' | 'dark'
+export type PdfAppearanceMode = 'original' | 'dark' | 'oled'
 
 export type PdfImageTreatment = 'preserve' | 'transform'
 

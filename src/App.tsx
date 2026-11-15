@@ -7,6 +7,7 @@ import { AppShell } from './components/Layout/AppShell'
 import { HomePage } from './components/Home/HomePage'
 import { LibraryView } from './components/Views/LibraryView'
 import { ReaderWorkspace } from './components/Reader/ReaderWorkspace'
+import { WordHelper } from './components/ChatBot/WordHelper'
 import { usePersistence } from './hooks/usePersistence'
 import type { DocumentMetadata, ReadingProgress, StoredDocument } from './types'
 
@@ -119,58 +120,61 @@ function AppContent() {
     })
   }, [])
 
-  if (currentView === 'home') {
-    return (
-      <HomePage
-        onOpenLibrary={() => setCurrentView('library')}
-        onImportDocument={handleDirectImport}
-      />
-    )
-  }
-
   return (
-    <AppShell
-      title={activeDocument?.metadata.title}
-      format={activeDocument?.metadata.format}
-      showBackButton={currentView === 'reader'}
-      onBackToLibrary={handleBackToLibrary}
-      onBackToHome={handleBackToHome}
-      currentLocationHref={currentHref || initialProgress?.epubCfi || initialProgress?.epubHref}
-    >
-      <AnimatePresence mode="wait">
-        {currentView === 'library' ? (
-          <motion.div
-            key="library"
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
-            className="h-full w-full"
-          >
-            <LibraryView
-              onOpenDocument={handleOpenDocument}
-              onDocumentImported={handleDocumentImported}
-            />
-          </motion.div>
-        ) : currentView === 'reader' && activeDocument ? (
-          <motion.div
-            key={`reader-${activeDocument.metadata.id}`}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2, ease: 'easeOut' }}
-            className="h-full w-full"
-          >
-            <ReaderWorkspace
-              documentMeta={activeDocument.metadata}
-              fileBlob={activeDocument.fileBlob}
-              initialProgress={initialProgress}
-              onUpdateMetadata={handleUpdateMetadata}
-            />
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
-    </AppShell>
+    <>
+      {currentView === 'home' ? (
+        <HomePage
+          onOpenLibrary={() => setCurrentView('library')}
+          onImportDocument={handleDirectImport}
+        />
+      ) : (
+        <AppShell
+          title={activeDocument?.metadata.title}
+          format={activeDocument?.metadata.format}
+          showBackButton={currentView === 'reader'}
+          onBackToLibrary={handleBackToLibrary}
+          onBackToHome={handleBackToHome}
+          currentLocationHref={currentHref || initialProgress?.epubCfi || initialProgress?.epubHref}
+        >
+          <AnimatePresence mode="wait">
+            {currentView === 'library' ? (
+              <motion.div
+                key="library"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
+                className="h-full w-full"
+              >
+                <LibraryView
+                  onOpenDocument={handleOpenDocument}
+                  onDocumentImported={handleDocumentImported}
+                />
+              </motion.div>
+            ) : currentView === 'reader' && activeDocument ? (
+              <motion.div
+                key={`reader-${activeDocument.metadata.id}`}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.2, ease: 'easeOut' }}
+                className="h-full w-full"
+              >
+                <ReaderWorkspace
+                  documentMeta={activeDocument.metadata}
+                  fileBlob={activeDocument.fileBlob}
+                  initialProgress={initialProgress}
+                  onUpdateMetadata={handleUpdateMetadata}
+                />
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
+        </AppShell>
+      )}
+
+      {/* Floating Reading Lexicon & Contextual Word Helper */}
+      <WordHelper />
+    </>
   )
 }
 

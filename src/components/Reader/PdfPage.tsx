@@ -107,8 +107,8 @@ export function PdfPage({
         const renderTask = page.render(renderContext)
         renderTaskRef.current = renderTask
 
-        // Extract images for dark-mode color restoration
-        if (appearanceMode === 'dark' && imageTreatment === 'preserve') {
+        // Extract images for dark/oled mode color restoration
+        if ((appearanceMode === 'dark' || appearanceMode === 'oled') && imageTreatment === 'preserve') {
           page
             .getOperatorList()
             .then((opList) => {
@@ -194,10 +194,17 @@ export function PdfPage({
   }, [pageNumber, pdfDoc, scale, appearanceMode, imageTreatment, onDimensionsMeasured])
 
   const isFullPageScan = imageRects.some((r) => r.isFullPage)
+  const isOled = appearanceMode === 'oled'
   const isDark = appearanceMode === 'dark'
-  const filterStyle = isDark
-    ? 'invert(0.9) hue-rotate(180deg) brightness(0.95) contrast(0.92)'
-    : 'none'
+  const isDarkOrOled = isDark || isOled
+
+  // OLED mode uses exact 100% inversion with hue-rotation, mapping #FFFFFF -> #000000 and black text -> #FFFFFF.
+  // Standard Dark mode uses a softer 90% inversion with charcoal surface tone.
+  const filterStyle = isOled
+    ? 'invert(1) hue-rotate(180deg)'
+    : isDark
+      ? 'invert(0.9) hue-rotate(180deg) brightness(0.95) contrast(0.92)'
+      : 'none'
 
   return (
     <div
@@ -207,15 +214,17 @@ export function PdfPage({
       style={{
         width: pageDims ? `${pageDims.width}px` : '100%',
         minHeight: pageDims ? `${pageDims.height}px` : '600px',
-        backgroundColor: isDark ? '#141414' : '#ffffff',
-        borderRadius: '6px',
-        boxShadow: isDark
-          ? '0px 0px 0px 1px rgba(255,255,255,0.06), 0px 4px 12px rgba(0,0,0,0.6)'
-          : '0px 0px 0px 1px rgba(0,0,0,0.06), 0px 2px 8px rgba(0,0,0,0.08)',
+        backgroundColor: isOled ? '#000000' : isDark ? '#141414' : '#ffffff',
+        borderRadius: isOled ? '2px' : '6px',
+        boxShadow: isOled
+          ? '0px 0px 0px 1px rgba(255,255,255,0.06)'
+          : isDark
+            ? '0px 0px 0px 1px rgba(255,255,255,0.06), 0px 4px 12px rgba(0,0,0,0.6)'
+            : '0px 0px 0px 1px rgba(0,0,0,0.06), 0px 2px 8px rgba(0,0,0,0.08)',
       }}
     >
       <div
-        className="relative overflow-hidden rounded-[6px]"
+        className="relative overflow-hidden rounded-[4px]"
         style={{
           width: pageDims ? `${pageDims.width}px` : '100%',
           height: pageDims ? `${pageDims.height}px` : 'auto',
@@ -224,7 +233,7 @@ export function PdfPage({
       >
         <canvas ref={canvasRef} className="block w-full h-full" />
 
-        {isDark && imageTreatment === 'preserve' && !isFullPageScan && imageRects.length > 0 && (
+        {isDarkOrOled && imageTreatment === 'preserve' && !isFullPageScan && imageRects.length > 0 && (
           <>
             {imageRects.map((rect, idx) => (
               <div
@@ -255,7 +264,15 @@ export function PdfPage({
       />
 
       {!isRendered && !renderError && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/5 dark:bg-white/5 rounded-[6px]">
+        <div
+          className={`absolute inset-0 flex flex-col items-center justify-center rounded-[6px] ${
+            isOled
+              ? 'bg-black text-white/40'
+              : isDark
+                ? 'bg-zinc-900 text-white/40'
+                : 'bg-black/5 text-black/40'
+          }`}
+        >
           <span className="text-xs font-mono opacity-40">Page {pageNumber}</span>
         </div>
       )}

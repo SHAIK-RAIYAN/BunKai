@@ -326,6 +326,7 @@ export function PdfReader({
   }
 
   const isLight = currentTheme === 'light'
+  const isOled = appearanceMode === 'oled'
   const virtualItems = virtualizer.getVirtualItems()
 
   return (
@@ -334,14 +335,14 @@ export function PdfReader({
       animate={{ opacity: 1 }}
       transition={{ duration: 0.2, ease: 'easeOut' }}
       className="h-full w-full relative flex flex-col select-text"
-      style={{ backgroundColor: 'var(--bg-primary)' }}
+      style={{ backgroundColor: isOled ? '#000000' : 'var(--bg-primary)' }}
     >
       {/* Scrollable Virtualized Container */}
       <div
         ref={containerRef}
         onScroll={handleScroll}
         className="flex-1 w-full h-full overflow-y-auto overflow-x-hidden relative"
-        style={{ scrollBehavior: 'auto' }}
+        style={{ scrollBehavior: 'auto', backgroundColor: isOled ? '#000000' : undefined }}
       >
         <div
           className="relative w-full mx-auto"
@@ -382,7 +383,11 @@ export function PdfReader({
       {/* Floating Bottom PDF Navigation HUD */}
       <div
         className={`py-2 px-6 flex justify-between items-center max-w-2xl mx-auto w-full border-t z-20 backdrop-blur-md rounded-t-xl transition-colors ${
-          isLight ? 'border-gray-200 bg-white/80' : 'border-white/10 bg-black/70'
+          isOled
+            ? 'border-white/10 bg-black/90 text-white shadow-2xl'
+            : isLight
+              ? 'border-gray-200 bg-white/80 text-zinc-900'
+              : 'border-white/10 bg-black/70 text-white'
         }`}
       >
         {/* Left: Direct Page Jump Form */}

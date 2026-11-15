@@ -29,7 +29,7 @@ const DEFAULT_SETTINGS: ReaderSettings = {
   fontFamily: 'Helvetica',
   lineHeight: 1.5,
   epubReadingMode: 'paginated',
-  pdfAppearanceMode: 'dark',
+  pdfAppearanceMode: 'oled',
   pdfImageTreatment: 'preserve',
   autoScrollSpeed: 45,
 }

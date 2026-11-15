@@ -262,10 +262,10 @@ export function SettingsPanel({
                   {/* PDF Appearance Mode */}
                   <div className="mb-6">
                     <label className="block text-xs font-medium mb-2.5 opacity-80">PDF Appearance</label>
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-3 gap-2">
                       <button
                         onClick={() => setPdfAppearanceMode('original')}
-                        className={`px-3 py-2 rounded-lg text-xs font-medium transition-transform active:scale-[0.97] transition-colors ${
+                        className={`px-2 py-2 rounded-lg text-xs font-medium transition-transform active:scale-[0.97] transition-colors text-center ${
                           pdfAppearanceMode === 'original'
                             ? isLight
                               ? 'bg-gray-900 text-white'
@@ -279,7 +279,7 @@ export function SettingsPanel({
                       </button>
                       <button
                         onClick={() => setPdfAppearanceMode('dark')}
-                        className={`px-3 py-2 rounded-lg text-xs font-medium transition-transform active:scale-[0.97] transition-colors ${
+                        className={`px-2 py-2 rounded-lg text-xs font-medium transition-transform active:scale-[0.97] transition-colors text-center ${
                           pdfAppearanceMode === 'dark'
                             ? isLight
                               ? 'bg-gray-900 text-white'
@@ -289,19 +289,33 @@ export function SettingsPanel({
                               : 'bg-white/5 text-gray-300 hover:bg-white/10'
                         }`}
                       >
-                        Dark Mode
+                        Dark
+                      </button>
+                      <button
+                        onClick={() => setPdfAppearanceMode('oled')}
+                        className={`px-2 py-2 rounded-lg text-xs font-medium transition-transform active:scale-[0.97] transition-colors text-center ${
+                          pdfAppearanceMode === 'oled'
+                            ? isLight
+                              ? 'bg-gray-900 text-white'
+                              : 'bg-white/25 text-white shadow-sm ring-1 ring-white/20'
+                            : isLight
+                              ? 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                              : 'bg-white/5 text-gray-300 hover:bg-white/10'
+                        }`}
+                      >
+                        OLED
                       </button>
                     </div>
                   </div>
 
-                  {/* Embedded Image Treatment (active when dark mode enabled) */}
-                  {pdfAppearanceMode === 'dark' && (
+                  {/* Embedded Image Treatment (active when dark or oled mode enabled) */}
+                  {(pdfAppearanceMode === 'dark' || pdfAppearanceMode === 'oled') && (
                     <div className="mb-6 p-3 rounded-xl border border-white/5 bg-white/[0.02]">
                       <label className="block text-xs font-medium mb-1.5 opacity-80">
                         Embedded Image Treatment
                       </label>
                       <p className="text-[11px] opacity-60 mb-3">
-                        Preserve photos & diagrams in original colors while text remains darkened.
+                        Preserve photos & diagrams in original colors while text remains {pdfAppearanceMode === 'oled' ? 'pitch-black OLED' : 'darkened'}.
                       </p>
                       <div className="grid grid-cols-2 gap-2">
                         <button
