@@ -4,19 +4,20 @@ import { ThemeProvider } from './context/ThemeContext'
 import { ToastProvider, useToast } from './context/ToastContext'
 import { SidebarProvider, useSidebar } from './components/Layout/SidebarContext'
 import { AppShell } from './components/Layout/AppShell'
+import { HomePage } from './components/Home/HomePage'
 import { LibraryView } from './components/Views/LibraryView'
 import { ReaderWorkspace } from './components/Reader/ReaderWorkspace'
 import { usePersistence } from './hooks/usePersistence'
 import type { DocumentMetadata, ReadingProgress, StoredDocument } from './types'
 
-type ViewMode = 'library' | 'reader'
+type ViewMode = 'home' | 'library' | 'reader'
 
 function AppContent() {
-  const [currentView, setCurrentView] = useState<ViewMode>('library')
+  const [currentView, setCurrentView] = useState<ViewMode>('home')
   const [activeDocument, setActiveDocument] = useState<StoredDocument | null>(null)
   const [initialProgress, setInitialProgress] = useState<ReadingProgress | null>(null)
 
-  const { loadDocument, getReadingProgress, loadAllDocuments } = usePersistence()
+  const { loadDocument, getReadingProgress, loadAllDocuments, importDocument } = usePersistence()
   const { setToc, currentHref } = useSidebar()
   const { addToast } = useToast()
 
@@ -26,6 +27,16 @@ function AppContent() {
       console.warn('Failed to load initial library state:', err)
     })
   }, [loadAllDocuments])
+
+  // Manage body scroll: allow scrolling on home page, isolate scroll inside reader & library
+  useEffect(() => {
+    if (currentView === 'home') {
+      document.body.style.overflowY = 'auto'
+      document.body.style.overflowX = 'hidden'
+    } else {
+      document.body.style.overflow = 'hidden'
+    }
+  }, [currentView])
 
   // Open document by ID
   const handleOpenDocument = useCallback(
@@ -42,9 +53,10 @@ function AppContent() {
         setInitialProgress(progress)
         setToc([])
         setCurrentView('reader')
-      } catch (err: any) {
+      } catch (err: unknown) {
         console.error('Error opening document:', err)
-        addToast(err?.message || 'Failed to open document', 'error')
+        const message = err instanceof Error ? err.message : 'Failed to open document'
+        addToast(message, 'error')
       }
     },
     [loadDocument, getReadingProgress, addToast, setToc],
@@ -58,12 +70,40 @@ function AppContent() {
     [handleOpenDocument],
   )
 
+  // Direct document import from Homepage CTA
+  const handleDirectImport = useCallback(
+    async (file: File) => {
+      try {
+        const { metadata, isDuplicate } = await importDocument(file)
+        if (isDuplicate) {
+          addToast(`"${metadata.title}" is already in your library. Resuming...`, 'info')
+        } else {
+          addToast(`Imported "${metadata.title}" successfully.`, 'success')
+        }
+        await handleOpenDocument(metadata.id)
+      } catch (err: unknown) {
+        console.error('Import error:', err)
+        const message = err instanceof Error ? err.message : 'Failed to import document'
+        addToast(message, 'error')
+      }
+    },
+    [importDocument, addToast, handleOpenDocument],
+  )
+
   // Back to Library
   const handleBackToLibrary = useCallback(() => {
     setActiveDocument(null)
     setInitialProgress(null)
     setToc([])
     setCurrentView('library')
+  }, [setToc])
+
+  // Back to Home
+  const handleBackToHome = useCallback(() => {
+    setActiveDocument(null)
+    setInitialProgress(null)
+    setToc([])
+    setCurrentView('home')
   }, [setToc])
 
   const handleUpdateMetadata = useCallback((updates: Partial<DocumentMetadata>) => {
@@ -79,12 +119,22 @@ function AppContent() {
     })
   }, [])
 
+  if (currentView === 'home') {
+    return (
+      <HomePage
+        onOpenLibrary={() => setCurrentView('library')}
+        onImportDocument={handleDirectImport}
+      />
+    )
+  }
+
   return (
     <AppShell
       title={activeDocument?.metadata.title}
       format={activeDocument?.metadata.format}
       showBackButton={currentView === 'reader'}
       onBackToLibrary={handleBackToLibrary}
+      onBackToHome={handleBackToHome}
       currentLocationHref={currentHref || initialProgress?.epubCfi || initialProgress?.epubHref}
     >
       <AnimatePresence mode="wait">

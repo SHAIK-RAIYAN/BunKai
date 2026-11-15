@@ -12,6 +12,7 @@ interface AppShellProps {
   format?: 'epub' | 'pdf'
   showBackButton?: boolean
   onBackToLibrary?: () => void
+  onBackToHome?: () => void
   currentLocationHref?: string | null
 }
 
@@ -36,6 +37,7 @@ export function AppShell({
   format,
   showBackButton,
   onBackToLibrary,
+  onBackToHome,
   currentLocationHref,
 }: AppShellProps) {
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -182,6 +184,7 @@ export function AppShell({
           onToggleImmersive={showBackButton ? toggleReadingMode : undefined}
           showBackButton={showBackButton}
           onBackToLibrary={onBackToLibrary}
+          onBackToHome={onBackToHome}
           sidebarOpen={isOpen}
         />
       )}

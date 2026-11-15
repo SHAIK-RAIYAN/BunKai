@@ -10,6 +10,7 @@ interface HeaderProps {
   onToggleImmersive?: () => void
   showBackButton?: boolean
   onBackToLibrary?: () => void
+  onBackToHome?: () => void
   sidebarOpen?: boolean
 }
 
@@ -21,6 +22,7 @@ export function Header({
   onToggleImmersive,
   showBackButton,
   onBackToLibrary,
+  onBackToHome,
   sidebarOpen = false,
 }: HeaderProps) {
   const { currentTheme } = useTheme()
@@ -68,6 +70,25 @@ export function Header({
             <span>Library</span>
           </button>
         )}
+
+        {!showBackButton && onBackToHome && (
+          <button
+            onClick={onBackToHome}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium opacity-80 hover:opacity-100 hover:bg-black/5 dark:hover:bg-white/10 transition-transform active:scale-[0.96] transition-colors"
+            title="Back to home page"
+          >
+            <svg
+              className="w-3.5 h-3.5"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+              strokeWidth="2"
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+            </svg>
+            <span>Home</span>
+          </button>
+        )}
       </div>
 
       {/* Center: Title / Logo */}
@@ -82,8 +103,12 @@ export function Header({
             <h1 className="text-xs font-medium truncate opacity-90">{title}</h1>
           </div>
         ) : (
-          <div className="flex items-center gap-2">
-            <img src="/Bunkai-Chi-logo.png" alt="BunKai Logo" className="h-5 w-5" />
+          <div
+            onClick={onBackToHome}
+            className="flex items-center gap-2 cursor-pointer group"
+            title="Return to Home"
+          >
+            <img src="/Bunkai-Chi-logo.png" alt="BunKai Logo" className="h-5 w-5 transition-transform group-hover:scale-105" />
             <span className="text-sm font-semibold tracking-wide">BunKai</span>
           </div>
         )}
