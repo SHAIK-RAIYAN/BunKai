@@ -1,84 +1,235 @@
+
 export interface HomeFooterProps {
   onOpenLibrary: () => void
 }
 
 export function HomeFooter({ onOpenLibrary }: HomeFooterProps) {
   const scrollToTop = () => {
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    const prefersReducedMotion = window.matchMedia(
+      '(prefers-reduced-motion: reduce)'
+    ).matches
+
+    window.scrollTo({
+      top: 0,
+      behavior: prefersReducedMotion ? 'instant' : 'smooth',
+    })
   }
 
-  return (
-    <footer className="relative pt-24 pb-16 overflow-hidden select-none border-t border-neutral-800/80 bg-black">
-      {/* Massive Monumental Typographic Sculpture in Background */}
-      <div className="absolute bottom-0 left-1/2 -translate-x-1/2 pointer-events-none select-none z-0 w-full overflow-hidden flex justify-center opacity-[0.04]">
-        <span className="text-[18vw] font-serif font-black tracking-tighter text-white leading-none whitespace-nowrap">
-          BUNKAI
-        </span>
-      </div>
+  const year = new Date().getFullYear()
 
-      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 md:px-8 flex flex-col justify-between min-h-[280px]">
-        {/* Top Section: CTA Banner */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-8 pb-16 border-b border-neutral-900">
-          <div className="max-w-xl">
-            <h3 className="text-2xl sm:text-3xl font-serif text-white">
-              Ready to start reading?
-            </h3>
-            <p className="mt-2 text-sm text-neutral-400 font-sans">
-              No account creation. No tracking. Open BunKai and immerse into your books immediately.
+  return (
+    <footer
+      className="
+        relative isolate w-full overflow-hidden
+        border-t border-[var(--border-color)]
+      "
+    >
+      <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8">
+
+        {/* Main invitation */}
+        <div
+          className="
+            grid grid-cols-1 items-end gap-9
+            border-b border-[var(--border-color)]
+            py-16 sm:py-20
+            md:grid-cols-[1fr_auto]
+            md:gap-12 md:py-24
+          "
+        >
+          <div className="max-w-2xl">
+            <span
+              className="
+                mb-5 block
+                font-mono text-[10px] uppercase
+                tracking-[0.22em]
+                text-[var(--text-muted)]
+                sm:text-xs
+              "
+            >
+              Whenever you're ready
+            </span>
+
+            <h2
+              className="
+                max-w-xl font-serif font-normal
+                text-3xl leading-[1.12] tracking-tight
+                text-[var(--text-primary)]
+                sm:text-4xl md:text-5xl
+              "
+            >
+              Your next chapter
+              <br />
+              <span className="italic">is waiting.</span>
+            </h2>
+
+            <p
+              className="
+                mt-5 max-w-md
+                text-sm leading-[1.85]
+                text-[var(--text-muted)]
+                sm:text-base
+              "
+            >
+              Return to your library and settle into your
+              next read. No distractions. Just you and your books.
             </p>
           </div>
 
-          <div className="flex items-center gap-4">
+          {/* Actions */}
+          <div className="flex flex-wrap items-center gap-3 md:pb-1">
             <button
+              type="button"
               onClick={onOpenLibrary}
-              className="px-6 py-3.5 rounded-xl text-xs font-mono font-semibold tracking-wider uppercase bg-white text-black hover:bg-neutral-200 transition-all duration-200 active:scale-[0.98] shadow-2xl flex items-center gap-2"
+              className="
+                inline-flex min-h-12 items-center gap-3
+                px-6 py-3
+                bg-[var(--cta-bg)]
+                text-[var(--cta-text)]
+                font-mono text-[11px] font-semibold
+                uppercase tracking-[0.12em]
+                transition-opacity duration-200
+                hover:opacity-80
+                active:scale-[0.98]
+                focus-visible:outline
+                focus-visible:outline-2
+                focus-visible:outline-offset-4
+                focus-visible:outline-[var(--text-primary)]
+              "
             >
-              <span>Launch Library</span>
-              <span className="text-sm">→</span>
+              Open library
+              <span aria-hidden="true">↗</span>
             </button>
 
             <button
+              type="button"
               onClick={scrollToTop}
-              className="p-3.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 text-neutral-300 transition-all active:scale-[0.98]"
-              title="Back to Top"
-              aria-label="Back to top"
+              className="
+                inline-flex min-h-12 items-center gap-2
+                border border-[var(--border-color)]
+                px-5 py-3
+                font-mono text-[11px]
+                uppercase tracking-[0.12em]
+                text-[var(--text-primary)]
+                transition-colors duration-200
+                hover:bg-[var(--surface-card)]
+                active:scale-[0.98]
+                focus-visible:outline
+                focus-visible:outline-2
+                focus-visible:outline-offset-4
+                focus-visible:outline-[var(--text-primary)]
+              "
             >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M5 10l7-7m0 0l7 7m-7-7v18" />
-              </svg>
+              <span aria-hidden="true">↑</span>
+              Back to top
             </button>
           </div>
         </div>
 
-        {/* Bottom Section: Links & Metadata */}
-        <div className="pt-10 flex flex-col sm:flex-row items-center justify-between gap-6 text-xs font-mono text-neutral-400">
+        {/* Brand signature */}
+        <div
+          className="
+            flex flex-col gap-4
+            border-b border-[var(--border-color)]
+            py-7
+            sm:flex-row sm:items-center sm:justify-between
+          "
+        >
           <div className="flex items-center gap-3">
-            <img src="/Bunkai-Chi-logo.png" alt="BunKai" className="w-5 h-5 object-contain" />
-            <span className="text-neutral-300 font-semibold tracking-wider uppercase">BunKai</span>
-            <span className="text-neutral-500">•</span>
-            <span>Private In-Browser Document Reader</span>
+            <img
+              src="/Bunkai-Chi-logo.png"
+              alt=""
+              aria-hidden="true"
+              width={22}
+              height={22}
+              className="h-[22px] w-[22px] object-contain opacity-80"
+            />
+
+            <span
+              className="
+                font-mono text-[11px] font-semibold
+                uppercase tracking-[0.2em]
+                text-[var(--text-primary)]
+              "
+            >
+              BunKai
+            </span>
           </div>
 
-          <div className="flex items-center gap-6">
-            <a
-              href="https://github.com/SHAIK-RAIYAN/BunKai"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:text-white transition-colors"
-            >
-              GitHub
-            </a>
-            <button
-              onClick={onOpenLibrary}
-              className="hover:text-white transition-colors"
-            >
-              Library
-            </button>
-            <span className="text-neutral-400">MIT Open Source</span>
-          </div>
+          <span
+            className="
+              font-mono text-[10px]
+              tracking-wider
+              text-[var(--text-faint)]
+            "
+          >
+            © {year} BunKai
+          </span>
+        </div>
+
+        {/* Monumental typographic signature */}
+        <div
+          aria-hidden="true"
+          className="
+            relative flex h-[clamp(105px,17vw,220px)]
+            w-full items-end justify-center
+            overflow-hidden select-none
+          "
+        >
+          {/* Soft background ghost */}
+          <span
+            className="
+              absolute bottom-[-10%] left-1/2
+              -translate-x-1/2
+              whitespace-nowrap
+              font-serif font-black
+              leading-[0.8] tracking-[-0.09em]
+              text-[var(--text-primary)]
+              blur-[12px]
+            "
+            style={{
+              fontSize: 'clamp(80px, 18vw, 230px)',
+              opacity: 0.055,
+            }}
+          >
+            BUNKAI
+          </span>
+
+          {/* Main sculpted lettering */}
+          <span
+            className="
+              relative whitespace-nowrap
+              font-serif font-black
+              leading-[0.8] tracking-[-0.09em]
+              text-[var(--text-primary)]
+            "
+            style={{
+              fontSize: 'clamp(80px, 18vw, 230px)',
+              opacity: 0.075,
+            }}
+          >
+            BUNKAI
+          </span>
+
+          {/* Fine outline detail */}
+          <span
+            className="
+              pointer-events-none absolute bottom-[-10%] left-1/2
+              -translate-x-1/2
+              whitespace-nowrap
+              font-serif font-black
+              leading-[0.8] tracking-[-0.09em]
+              text-transparent
+            "
+            style={{
+              fontSize: 'clamp(80px, 18vw, 230px)',
+              WebkitTextStroke: '1px var(--text-muted)',
+              opacity: 0.18,
+            }}
+          >
+            BUNKAI
+          </span>
         </div>
       </div>
     </footer>
   )
 }
-

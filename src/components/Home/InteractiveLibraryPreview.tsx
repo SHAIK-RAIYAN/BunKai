@@ -1,161 +1,112 @@
-import { useState } from 'react'
 import { motion } from 'motion/react'
 import { BookCard3D } from './BookCard3D'
-import { CurvedArrow } from './CurvedArrow'
 
 export interface InteractiveLibraryPreviewProps {
   onOpenLibrary: () => void
 }
 
-type ThemeVariant = 'oled' | 'charcoal' | 'paper'
+const sampleBooks = [
+  {
+    title: 'The Metamorphosis',
+    author: 'Franz Kafka',
+    format: 'EPUB' as const,
+    year: '1915',
+    coverImage: '/images/noir-reading.jpg',
+  },
+  {
+    title: 'Beyond Good and Evil',
+    author: 'Friedrich Nietzsche',
+    format: 'EPUB' as const,
+    year: '1886',
+    coverImage: '/images/golden-ratio-fresco.jpg',
+  },
+  {
+    title: 'Meditations',
+    author: 'Marcus Aurelius',
+    format: 'PDF' as const,
+    year: '180 CE',
+    coverImage: '/images/starry-night-field.webp',
+  },
+  {
+    title: 'The Open Road',
+    author: 'Walt Whitman',
+    format: 'PDF' as const,
+    year: '1856',
+    coverImage: '/images/adaline-landscape.jpg',
+  },
+]
 
-export function InteractiveLibraryPreview({ onOpenLibrary }: InteractiveLibraryPreviewProps) {
-  const [selectedTheme, setSelectedTheme] = useState<ThemeVariant>('oled')
-
-  const sampleBooks = [
-    {
-      title: 'The Metamorphosis',
-      author: 'Franz Kafka',
-      format: 'EPUB' as const,
-      year: '1915',
-      progress: 78,
-      pagesOrChapters: '3 Chapters • 22k words',
-      accentLabel: 'Existentialist Fiction',
-      coverImage: '/images/noir-reading.jpg',
-    },
-    {
-      title: 'Beyond Good and Evil',
-      author: 'Friedrich Nietzsche',
-      format: 'EPUB' as const,
-      year: '1886',
-      progress: 42,
-      pagesOrChapters: '9 Parts • 296 Aphorisms',
-      accentLabel: 'Philosophy of Mind',
-      coverImage: '/images/golden-ratio-fresco.jpg',
-    },
-    {
-      title: 'Meditations',
-      author: 'Marcus Aurelius',
-      format: 'PDF' as const,
-      year: '180 CE',
-      progress: 94,
-      pagesOrChapters: '12 Books • 180 Pages',
-      accentLabel: 'Stoic Reflections',
-      coverImage: '/images/adaline-landscape.jpg',
-    },
-    {
-      title: 'Principia Mathematica',
-      author: 'Isaac Newton',
-      format: 'PDF' as const,
-      year: '1687',
-      progress: 19,
-      pagesOrChapters: '3 Books • 540 Pages',
-      accentLabel: 'Classical Mechanics',
-      coverImage: '/images/golden-ratio-fresco.jpg',
-    },
-  ]
-
+export function InteractiveLibraryPreview({
+  onOpenLibrary,
+}: InteractiveLibraryPreviewProps) {
   return (
-    <section className="py-24 md:py-36 px-4 sm:px-6 md:px-8 max-w-7xl mx-auto select-none border-t border-neutral-800/80">
-      {/* Header & Theme Switcher Controls */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-16">
-        <div className="flex flex-col gap-2 max-w-2xl">
-          <span className="text-xs font-mono uppercase tracking-widest text-neutral-400">
-            Document Catalog • Offline Local Storage
-          </span>
-          <h2 className="text-3xl sm:text-5xl font-serif text-white tracking-tight">
-            Your personal literary library.
-          </h2>
-          <p className="text-sm sm:text-base text-neutral-400 font-sans leading-relaxed">
-            Every document you open is safely cached in your browser's private IndexedDB.
-            Inspect the tactile 3D books below and preview theme renders.
-          </p>
-        </div>
+    <section
+      id="library-preview"
+      className="w-full border-t border-[var(--border-color)]"
+    >
+      <div className="mx-auto w-full max-w-6xl px-4 py-24 sm:px-6 md:py-32 lg:px-8">
+        {/* Editorial section header */}
+        <div className="mb-14 flex flex-col gap-7 sm:flex-row sm:items-end sm:justify-between md:mb-20">
+          <motion.div
+            initial={{ opacity: 0, y: 18 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.4 }}
+            transition={{ duration: 0.65 }}
+            className="max-w-2xl"
+          >
+            <span className="mb-5 block text-[10px] font-mono uppercase tracking-[0.22em] text-[var(--text-muted)] sm:text-xs">
+              A place for your books
+            </span>
+            <h2 className="font-serif text-3xl leading-tight tracking-tight text-[var(--text-primary)] sm:text-4xl md:text-5xl">
+              Make room for <br />
+              <span className="italic">the next chapter.</span>
+            </h2>
+            <p className="mt-5 max-w-xl text-sm leading-[1.85] text-[var(--text-muted)] sm:text-base">
+              Bring your EPUB books and PDFs into one personal reading space.
+              Your collection stays close at hand.
+            </p>
+          </motion.div>
 
-        {/* Live Theme Preview Pill Controls */}
-        <div className="flex items-center gap-1.5 p-1 rounded-xl bg-neutral-900 border border-neutral-800 self-start md:self-auto">
           <button
-            onClick={() => setSelectedTheme('oled')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-mono uppercase tracking-wider transition-all ${
-              selectedTheme === 'oled'
-                ? 'bg-black text-white border border-neutral-700 shadow-md'
-                : 'text-neutral-400 hover:text-white'
-            }`}
+            type="button"
+            onClick={onOpenLibrary}
+            className="inline-flex min-h-11 w-fit shrink-0 items-center gap-3 border-b border-[var(--text-primary)] pb-2 text-xs font-mono uppercase tracking-wider text-[var(--text-primary)] transition-opacity hover:opacity-60"
           >
-            OLED Black
-          </button>
-          <button
-            onClick={() => setSelectedTheme('charcoal')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-mono uppercase tracking-wider transition-all ${
-              selectedTheme === 'charcoal'
-                ? 'bg-neutral-800 text-white border border-neutral-600 shadow-md'
-                : 'text-neutral-400 hover:text-white'
-            }`}
-          >
-            Charcoal
-          </button>
-          <button
-            onClick={() => setSelectedTheme('paper')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-mono uppercase tracking-wider transition-all ${
-              selectedTheme === 'paper'
-                ? 'bg-[#f6f5f0] text-black border border-[#e5e3d8] shadow-md'
-                : 'text-neutral-400 hover:text-white'
-            }`}
-          >
-            Warm Paper
+            Open your library <span aria-hidden="true">↗</span>
           </button>
         </div>
-      </div>
 
-      {/* 3D Books Grid Showcase */}
-      <div className="relative">
-        {/* Curved Arrow Annotation */}
-        <div className="hidden lg:block absolute -top-12 right-8 z-30">
-          <CurvedArrow
-            badge="Local Persistence"
-            label="Exact reading location saved"
-            sublabel="Restored to the pixel upon return"
-            direction="down-left"
-          />
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 justify-items-center">
-          {sampleBooks.map((book, idx) => (
+        {/* Responsive collection */}
+        <div className="grid grid-cols-2 justify-items-center gap-x-4 gap-y-12 sm:gap-x-8 lg:grid-cols-4 lg:gap-x-10">
+          {sampleBooks.map((book, index) => (
             <motion.div
               key={book.title}
-              initial={{ opacity: 0, y: 20 }}
+              initial={{ opacity: 0, y: 22 }}
               whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.5, delay: idx * 0.1 }}
+              viewport={{ once: true, amount: 0.25 }}
+              transition={{
+                duration: 0.55,
+                delay: index * 0.09,
+                ease: [0.22, 1, 0.36, 1],
+              }}
+              className="w-full min-w-0 max-w-[230px]"
             >
               <BookCard3D
                 title={book.title}
                 author={book.author}
                 format={book.format}
                 year={book.year}
-                progress={book.progress}
-                pagesOrChapters={book.pagesOrChapters}
-                accentLabel={book.accentLabel}
                 coverImage={book.coverImage}
-                themeVariant={selectedTheme}
                 onSelect={onOpenLibrary}
               />
             </motion.div>
           ))}
         </div>
-      </div>
 
-      {/* Bottom Action Row */}
-      <div className="mt-14 flex items-center justify-center">
-        <button
-          onClick={onOpenLibrary}
-          className="px-6 py-3 rounded-xl text-xs font-mono font-semibold tracking-wider uppercase bg-white text-black hover:bg-neutral-200 transition-all active:scale-[0.98] shadow-lg flex items-center gap-2"
-        >
-          <span>Launch Full Document Library</span>
-          <span className="text-sm">→</span>
-        </button>
+        <p className="mt-10 text-center text-[10px] font-mono uppercase tracking-widest text-[var(--text-faint)]">
+          A few familiar titles · Your own collection stays yours
+        </p>
       </div>
     </section>
   )
 }
-

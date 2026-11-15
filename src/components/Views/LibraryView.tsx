@@ -202,12 +202,12 @@ export function LibraryView({ onOpenDocument, onDocumentImported }: LibraryViewP
     >
       <div className="max-w-5xl mx-auto flex flex-col gap-8">
         {/* Header Bar */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-white/10 dark:border-white/10">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-[var(--border-color)]">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight" style={{ color: 'var(--text-primary)' }}>
+            <h1 className="text-2xl font-serif font-normal tracking-tight" style={{ color: 'var(--text-primary)' }}>
               Library
             </h1>
-            <p className="text-xs opacity-60 mt-0.5">
+            <p className="text-xs text-[var(--text-muted)] mt-0.5">
               <DynamicNumber value={documents.length} /> {documents.length === 1 ? 'document' : 'documents'} saved locally
             </p>
           </div>

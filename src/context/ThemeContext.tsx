@@ -61,32 +61,74 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
     let bgColor: string
     let textColor: string
+    let textMuted: string
+    let textFaint: string
+    let borderColor: string
+    let surfaceCard: string
+    let surfaceRaised: string
+    let ctaBg: string
+    let ctaText: string
+    let headerBg: string
+    let scrollbarThumb: string
+    let scrollbarThumbHover: string
 
     switch (settings.theme) {
       case 'oled':
         bgColor = '#000000'
-        textColor = '#a0a0a0'
+        textColor = '#f4f4f5'
+        textMuted = '#a1a1aa'
+        textFaint = '#52525b'
+        borderColor = 'rgba(255, 255, 255, 0.08)'
+        surfaceCard = 'rgba(255, 255, 255, 0.03)'
+        surfaceRaised = '#0d0d0e'
+        ctaBg = '#ffffff'
+        ctaText = '#000000'
+        headerBg = 'rgba(0, 0, 0, 0.85)'
+        scrollbarThumb = '#27272a'
+        scrollbarThumbHover = '#3f3f46'
         break
       case 'dark':
-        bgColor = '#111111'
-        textColor = '#e5e5e5'
+        bgColor = '#0c0c0e'
+        textColor = '#f4f4f5'
+        textMuted = '#a1a1aa'
+        textFaint = '#52525b'
+        borderColor = 'rgba(255, 255, 255, 0.09)'
+        surfaceCard = 'rgba(255, 255, 255, 0.04)'
+        surfaceRaised = '#18181b'
+        ctaBg = '#ffffff'
+        ctaText = '#09090b'
+        headerBg = 'rgba(12, 12, 14, 0.85)'
+        scrollbarThumb = '#3f3f46'
+        scrollbarThumbHover = '#52525b'
         break
       case 'light':
-        bgColor = '#fdfbf7'
-        textColor = '#1a1a1a'
+        bgColor = '#fafafa'
+        textColor = '#09090b'
+        textMuted = '#52525b'
+        textFaint = '#a1a1aa'
+        borderColor = 'rgba(0, 0, 0, 0.08)'
+        surfaceCard = 'rgba(0, 0, 0, 0.02)'
+        surfaceRaised = '#ffffff'
+        ctaBg = '#09090b'
+        ctaText = '#ffffff'
+        headerBg = 'rgba(250, 250, 250, 0.88)'
+        scrollbarThumb = '#d4d4d8'
+        scrollbarThumbHover = '#a1a1aa'
         break
     }
 
     root.style.setProperty('--bg-primary', bgColor)
     root.style.setProperty('--text-primary', textColor)
-
-    if (settings.theme === 'light') {
-      root.style.setProperty('--scrollbar-thumb', '#cbd5e1')
-      root.style.setProperty('--scrollbar-thumb-hover', '#94a3b8')
-    } else {
-      root.style.setProperty('--scrollbar-thumb', '#333333')
-      root.style.setProperty('--scrollbar-thumb-hover', '#555555')
-    }
+    root.style.setProperty('--text-muted', textMuted)
+    root.style.setProperty('--text-faint', textFaint)
+    root.style.setProperty('--border-color', borderColor)
+    root.style.setProperty('--surface-card', surfaceCard)
+    root.style.setProperty('--surface-raised', surfaceRaised)
+    root.style.setProperty('--cta-bg', ctaBg)
+    root.style.setProperty('--cta-text', ctaText)
+    root.style.setProperty('--header-bg', headerBg)
+    root.style.setProperty('--scrollbar-thumb', scrollbarThumb)
+    root.style.setProperty('--scrollbar-thumb-hover', scrollbarThumbHover)
 
     body.style.backgroundColor = bgColor
     if (rootElement) {

@@ -171,6 +171,10 @@ const CRITICAL_CSS = `
     font-weight: 600;
     margin-bottom: 1rem;
   }
+  #root:not(:empty) + .seo-container,
+  #root:not(:empty) ~ .seo-container {
+    display: none !important;
+  }
 `
 
 const PAGES = [
@@ -838,9 +842,9 @@ function renderPage(templateHtml, page) {
     `
   }
 
-  const crawlableBody = `
-    <div id="root"></div>
-    <div class="seo-container">
+  const isSpaRoot = page.path === ''
+  const innerSeo = `
+    <div class="seo-container" id="seo-prerender">
       <header class="seo-header">
         <a href="/" class="seo-logo">
           <img src="/Bunkai-Chi-logo.png" alt="BunKai Logo" width="32" height="32" style="border-radius:6px;" />
@@ -871,6 +875,10 @@ function renderPage(templateHtml, page) {
       </div>
     </div>
   `
+
+  const crawlableBody = isSpaRoot
+    ? `<div id="root">${innerSeo}</div>`
+    : `<div id="root"></div>\n${innerSeo}`
 
   // Replace <title> and inject metadata into template
   let html = templateHtml.replace(/<title>.*?<\/title>/s, '')

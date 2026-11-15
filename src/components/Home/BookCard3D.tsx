@@ -1,5 +1,13 @@
-import { useState, useRef } from 'react'
-import { motion } from 'motion/react'
+import {
+  useMotionValue,
+  useSpring,
+  useReducedMotion,
+  motion,
+} from 'motion/react'
+import type {
+  PointerEvent as ReactPointerEvent,
+  KeyboardEvent,
+} from 'react'
 
 export interface BookCard3DProps {
   title: string
@@ -11,6 +19,7 @@ export interface BookCard3DProps {
   accentLabel?: string
   onSelect?: () => void
   coverImage?: string
+  /** Retained for compatibility. Theme is now controlled globally. */
   themeVariant?: 'oled' | 'charcoal' | 'paper'
 }
 
@@ -18,156 +27,167 @@ export function BookCard3D({
   title,
   author,
   format,
-  year = '1924',
-  progress = 0,
-  pagesOrChapters = '14 Chapters',
+  year,
+  progress,
+  pagesOrChapters,
   accentLabel,
   onSelect,
   coverImage,
-  themeVariant = 'oled',
 }: BookCard3DProps) {
-  const cardRef = useRef<HTMLDivElement>(null)
-  const [rotateX, setRotateX] = useState(0)
-  const [rotateY, setRotateY] = useState(0)
-  const [isHovered, setIsHovered] = useState(false)
+  const prefersReducedMotion = useReducedMotion()
 
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!cardRef.current) return
-    const rect = cardRef.current.getBoundingClientRect()
-    const x = e.clientX - rect.left
-    const y = e.clientY - rect.top
-    const centerX = rect.width / 2
-    const centerY = rect.height / 2
+  const rawRotateX = useMotionValue(0)
+  const rawRotateY = useMotionValue(0)
 
-    // Gentle 3D perspective tilt
-    const rX = ((y - centerY) / centerY) * -10
-    const rY = ((x - centerX) / centerX) * 12
+  const rotateX = useSpring(rawRotateX, {
+    stiffness: 180,
+    damping: 22,
+    mass: 0.5,
+  })
+  const rotateY = useSpring(rawRotateY, {
+    stiffness: 180,
+    damping: 22,
+    mass: 0.5,
+  })
 
-    setRotateX(rX)
-    setRotateY(rY)
+  const handlePointerMove = (
+    event: ReactPointerEvent<HTMLDivElement>
+  ) => {
+    if (event.pointerType !== 'mouse' || prefersReducedMotion) return
+    const bounds = event.currentTarget.getBoundingClientRect()
+    const x = (event.clientX - bounds.left) / bounds.width - 0.5
+    const y = (event.clientY - bounds.top) / bounds.height - 0.5
+    rawRotateX.set(-y * 6)
+    rawRotateY.set(x * 8)
   }
 
-  const handleMouseLeave = () => {
-    setIsHovered(false)
-    setRotateX(0)
-    setRotateY(0)
+  const resetTilt = () => {
+    rawRotateX.set(0)
+    rawRotateY.set(0)
   }
 
-  const bgStyles = {
-    oled: 'bg-black text-white border-neutral-800',
-    charcoal: 'bg-neutral-900 text-neutral-100 border-neutral-700/80',
-    paper: 'bg-[#f6f5f0] text-neutral-900 border-[#e5e3d8]',
-  }[themeVariant]
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!onSelect) return
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault()
+      onSelect()
+    }
+  }
 
   return (
     <div
-      className="perspective-[1000px] select-none"
-      onMouseMove={handleMouseMove}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={handleMouseLeave}
+      className="w-full [perspective:1000px]"
+      onPointerMove={handlePointerMove}
+      onPointerLeave={resetTilt}
     >
       <motion.div
-        ref={cardRef}
-        animate={{
-          rotateX: isHovered ? rotateX : 0,
-          rotateY: isHovered ? rotateY : 0,
-          scale: isHovered ? 1.03 : 1,
-          y: isHovered ? -4 : 0,
-        }}
+        role={onSelect ? 'button' : undefined}
+        tabIndex={onSelect ? 0 : undefined}
+        aria-label={onSelect ? `Open ${title}` : undefined}
+        onClick={onSelect}
+        onKeyDown={handleKeyDown}
+        whileHover={
+          prefersReducedMotion ? undefined : { y: -4, scale: 1.015 }
+        }
         transition={{
           type: 'spring',
-          damping: 20,
-          stiffness: 260,
-          mass: 0.6,
+          stiffness: 240,
+          damping: 24,
         }}
-        onClick={onSelect}
-        className={`relative w-64 h-92 rounded-r-xl rounded-l-sm border shadow-2xl p-6 flex flex-col justify-between cursor-pointer transition-shadow duration-300 overflow-hidden ${bgStyles} ${
-          isHovered ? 'shadow-[0_20px_50px_rgba(0,0,0,0.6)]' : 'shadow-lg'
-        }`}
         style={{
+          rotateX,
+          rotateY,
           transformStyle: 'preserve-3d',
         }}
+        className={`
+          relative isolate aspect-[5/7] w-full overflow-hidden border border-[var(--border-color)] bg-[var(--surface-card)] p-4 sm:p-5 text-[var(--text-primary)]
+          ${onSelect ? 'cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--text-primary)]' : ''}
+        `}
       >
-        {/* Book Spine Texture Simulation (Left Edge) */}
-        <div
-          className="absolute left-0 top-0 bottom-0 w-4 pointer-events-none z-10"
-          style={{
-            background:
-              'linear-gradient(90deg, rgba(0,0,0,0.45) 0%, rgba(255,255,255,0.08) 40%, rgba(0,0,0,0.2) 80%, transparent 100%)',
-          }}
-        />
-
-        {/* Book Page Edges Shadow (Right Edge) */}
-        <div
-          className="absolute right-0 top-0 bottom-0 w-2 pointer-events-none z-10 opacity-40"
-          style={{
-            background:
-              'repeating-linear-gradient(180deg, #111, #111 2px, #333 2px, #333 4px)',
-          }}
-        />
-
-        {/* Optional Cover Image Background with Gradient Overlay */}
+        {/* Quiet monochrome cover artwork */}
         {coverImage && (
-          <div className="absolute inset-0 pointer-events-none overflow-hidden opacity-30 mix-blend-luminosity">
+          <div className="absolute inset-0 -z-10 overflow-hidden">
             <img
               src={coverImage}
               alt=""
-              className="w-full h-full object-cover scale-105 filter grayscale contrast-125"
+              loading="lazy"
+              decoding="async"
+              className="h-full w-full object-cover grayscale contrast-125 opacity-[0.24]"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-black via-black/80 to-transparent" />
+            <div
+              className="absolute inset-0"
+              style={{
+                background:
+                  'linear-gradient(180deg, var(--surface-card) 0%, transparent 42%, var(--surface-card) 100%)',
+                opacity: 0.9,
+              }}
+            />
           </div>
         )}
 
-        {/* Book Header / Meta */}
-        <div className="relative z-10 flex items-center justify-between">
-          <span className="text-[10px] font-mono tracking-widest font-semibold px-2 py-0.5 rounded border border-current/20 uppercase opacity-70">
-            {format}
-          </span>
-          <span className="text-[10px] font-mono opacity-50 tabular-nums">{year}</span>
-        </div>
-
-        {/* Book Body: Title & Author */}
-        <div className="relative z-10 my-auto pl-2 flex flex-col gap-2">
-          {accentLabel && (
-            <span className="text-[9px] font-mono uppercase tracking-widest text-neutral-400 opacity-80">
-              {accentLabel}
-            </span>
-          )}
-          <h4 className="text-xl font-serif font-bold tracking-tight leading-snug line-clamp-3">
-            {title}
-          </h4>
-          <p className="text-xs font-mono opacity-70 tracking-wide uppercase">
-            {author}
-          </p>
-        </div>
-
-        {/* Book Footer: Reading Progress & Chapter stats */}
-        <div className="relative z-10 pt-4 border-t border-current/15 flex flex-col gap-2">
-          <div className="flex items-center justify-between text-[11px] font-mono opacity-70">
-            <span>{pagesOrChapters}</span>
-            <span className="tabular-nums font-semibold">{progress}% read</span>
-          </div>
-
-          {/* Minimal Progress Bar */}
-          <div className="w-full h-1 bg-current/10 rounded-full overflow-hidden">
-            <div
-              className="h-full bg-current transition-all duration-500 rounded-full"
-              style={{ width: `${Math.max(4, progress)}%` }}
-            />
-          </div>
-        </div>
-
-        {/* Realistic Lighting Sheen on Hover */}
+        {/* Spine detail */}
         <div
-          className="absolute inset-0 pointer-events-none transition-opacity duration-300 z-20"
+          aria-hidden="true"
+          className="absolute bottom-0 left-0 top-0 w-[3px]"
           style={{
-            opacity: isHovered ? 0.15 : 0,
             background:
-              'linear-gradient(135deg, rgba(255,255,255,0.4) 0%, transparent 60%)',
+              'linear-gradient(180deg, transparent, var(--text-muted), transparent)',
+            opacity: 0.45,
           }}
         />
+
+        {/* Book information */}
+        <div className="relative flex h-full flex-col justify-between gap-4">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[9px] font-mono uppercase tracking-[0.16em] text-[var(--text-muted)]">
+              {format}
+            </span>
+            {year && (
+              <span className="text-[9px] font-mono text-[var(--text-faint)]">
+                {year}
+              </span>
+            )}
+          </div>
+
+          <div className="min-w-0">
+            {accentLabel && (
+              <span className="mb-2 block text-[9px] font-mono uppercase tracking-widest text-[var(--text-muted)]">
+                {accentLabel}
+              </span>
+            )}
+            <h3 className="line-clamp-3 font-serif text-lg leading-tight tracking-tight text-[var(--text-primary)] sm:text-xl">
+              {title}
+            </h3>
+            <p className="mt-3 text-[10px] leading-relaxed text-[var(--text-muted)]">
+              {author}
+            </p>
+          </div>
+
+          <div className="border-t border-[var(--border-color)] pt-3">
+            {pagesOrChapters && (
+              <p className="mb-2 text-[9px] text-[var(--text-muted)]">
+                {pagesOrChapters}
+              </p>
+            )}
+            {typeof progress === 'number' && progress > 0 && (
+              <>
+                <div className="mb-2 flex items-center justify-between text-[9px] font-mono text-[var(--text-muted)]">
+                  <span>Reading progress</span>
+                  <span>{Math.min(100, Math.max(0, progress))}%</span>
+                </div>
+                <div className="h-px w-full bg-[var(--border-color)]">
+                  <div
+                    className="h-full bg-[var(--text-primary)]"
+                    style={{
+                      width: `${Math.min(100, Math.max(0, progress))}%`,
+                    }}
+                  />
+                </div>
+              </>
+            )}
+          </div>
+        </div>
       </motion.div>
     </div>
   )
 }
-

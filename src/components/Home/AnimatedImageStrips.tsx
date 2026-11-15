@@ -1,4 +1,4 @@
-import { useEffect, useRef, useMemo } from 'react'
+import { useEffect, useRef, useState, useMemo } from 'react'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 
@@ -8,36 +8,60 @@ export interface AnimatedImageStripsProps {
   src: string
   alt?: string
   stripCount?: number
-  direction?: 'left-to-right' | 'right-to-left' | 'center-out' | 'fan'
   scaleFrom?: number
   scaleTo?: number
   scrub?: boolean | number
+  direction?: string
   startTrigger?: string
   endTrigger?: string
   className?: string
   imgClassName?: string
   aspectRatio?: string
+  objectFit?: 'cover' | 'contain'
+  priority?: boolean
   caption?: string
 }
 
 export function AnimatedImageStrips({
   src,
-  alt = 'Document visual',
-  stripCount = 20,
-  direction = 'fan',
-  scaleFrom = 1.35,
+  alt = 'Editorial artwork',
+  stripCount: customStripCount,
+  scaleFrom = 1.12,
   scaleTo = 1.0,
-  scrub = 1,
+  scrub = 1.0,
+  direction: _direction = 'fan',
   startTrigger = 'top 85%',
-  endTrigger = 'bottom 35%',
+  endTrigger = 'bottom 40%',
   className = '',
   imgClassName = '',
-  aspectRatio = 'aspect-[16/10]',
+  aspectRatio = 'aspect-[16/9]',
+  objectFit = 'cover',
+  priority = false,
   caption,
 }: AnimatedImageStripsProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const stripsRef = useRef<(HTMLDivElement | null)[]>([])
   const imagesRef = useRef<(HTMLImageElement | null)[]>([])
+
+  // Dynamic responsive strip count: lighter on mobile for fluid 120fps scrub
+  const [stripCount, setStripCount] = useState(() => {
+    if (customStripCount) return customStripCount
+    if (typeof window !== 'undefined' && window.innerWidth < 640) return 10
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) return 14
+    return 18
+  })
+
+  useEffect(() => {
+    if (customStripCount) return
+    const updateCount = () => {
+      const w = window.innerWidth
+      if (w < 640) setStripCount(10)
+      else if (w < 1024) setStripCount(14)
+      else setStripCount(18)
+    }
+    window.addEventListener('resize', updateCount, { passive: true })
+    return () => window.removeEventListener('resize', updateCount)
+  }, [customStripCount])
 
   // Precompute strip geometries
   const stripsData = useMemo(() => {
@@ -47,14 +71,15 @@ export function AnimatedImageStrips({
     for (let i = 0; i < stripCount; i++) {
       const left = i * widthPerStrip
       const right = (i + 1) * widthPerStrip
-      // Slight 0.08% overlap to prevent subpixel hairline seams on high-DPI displays
-      const finalLeft = i === 0 ? 0 : Number((left - 0.08).toFixed(3))
-      const finalRight = i === stripCount - 1 ? 100 : Number((right + 0.08).toFixed(3))
+      // Micro subpixel overlap (0.06%) prevents hairline rendering seams
+      const finalLeft = i === 0 ? 0 : Number((left - 0.06).toFixed(3))
+      const finalRight = i === stripCount - 1 ? 100 : Number((right + 0.06).toFixed(3))
 
       data.push({
         index: i,
         left,
         right,
+        width: widthPerStrip,
         finalLeft,
         finalRight,
       })
@@ -66,18 +91,17 @@ export function AnimatedImageStrips({
     const container = containerRef.current
     if (!container) return
 
-    // Check for reduced motion preference
+    // Reduced motion preference: reveal immediately without motion
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     if (prefersReducedMotion) {
-      // Show fully revealed immediately
       stripsRef.current.forEach((strip, i) => {
-        if (!strip) return
+        if (!strip || !stripsData[i]) return
         const d = stripsData[i]
         strip.style.clipPath = `polygon(${d.finalLeft}% 0%, ${d.finalRight}% 0%, ${d.finalRight}% 100%, ${d.finalLeft}% 100%)`
+        strip.style.transform = 'none'
       })
       imagesRef.current.forEach((img) => {
-        if (!img) return
-        img.style.transform = `scale(${scaleTo})`
+        if (img) img.style.transform = `scale(${scaleTo})`
       })
       return
     }
@@ -86,7 +110,9 @@ export function AnimatedImageStrips({
       const validStrips = stripsRef.current.filter(Boolean) as HTMLDivElement[]
       const validImages = imagesRef.current.filter(Boolean) as HTMLImageElement[]
 
-      // Master scroll-triggered timeline
+      if (validStrips.length === 0) return
+
+      // Master Scroll-Triggered Timeline
       const tl = gsap.timeline({
         scrollTrigger: {
           trigger: container,
@@ -96,65 +122,54 @@ export function AnimatedImageStrips({
         },
       })
 
-      // Calculate initial clip paths based on direction
+      // Set initial state:
+      // True Venetian blind fanning angle — top corner opens before bottom corner
       validStrips.forEach((strip, i) => {
         const d = stripsData[i]
-        let initialClip = ''
+        if (!d) return
 
-        if (direction === 'fan') {
-          // Venetian blind blade angle: top edge starts at left, bottom edge starts even further left
-          initialClip = `polygon(${d.left}% 0%, ${d.left}% 0%, ${d.left}% 100%, ${d.left}% 100%)`
-        } else if (direction === 'center-out') {
-          const mid = (d.left + d.right) / 2
-          initialClip = `polygon(${mid}% 0%, ${mid}% 0%, ${mid}% 100%, ${mid}% 100%)`
-        } else if (direction === 'right-to-left') {
-          initialClip = `polygon(${d.right}% 0%, ${d.right}% 0%, ${d.right}% 100%, ${d.right}% 100%)`
-        } else {
-          // left-to-right
-          initialClip = `polygon(${d.left}% 0%, ${d.left}% 0%, ${d.left}% 100%, ${d.left}% 100%)`
-        }
+        const fanOffset = d.width * 0.12
+        const initialClip = `polygon(${d.left + fanOffset}% 0%, ${d.left + fanOffset}% 0%, ${d.left - fanOffset}% 100%, ${d.left - fanOffset}% 100%)`
+        const waveY = (i % 2 === 0 ? 1 : -1) * 6
 
-        gsap.set(strip, { clipPath: initialClip })
+        gsap.set(strip, {
+          clipPath: initialClip,
+          y: waveY,
+          opacity: 0.9,
+        })
       })
 
-      // Stagger settings
-      const staggerConfig: gsap.StaggerVars = {
-        each: 0.02,
-        from:
-          direction === 'right-to-left'
-            ? 'end'
-            : direction === 'center-out'
-              ? 'center'
-              : 'start',
-      }
-
-      // 1. Reveal strip clip paths with Venetian blind opening
+      // 1. Coordinated fanning unveil across vertical segments
       tl.to(
         validStrips,
         {
           clipPath: (i: number) => {
             const d = stripsData[i]
+            if (!d) return 'polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)'
             return `polygon(${d.finalLeft}% 0%, ${d.finalRight}% 0%, ${d.finalRight}% 100%, ${d.finalLeft}% 100%)`
           },
-          stagger: staggerConfig,
+          y: 0,
+          opacity: 1,
+          stagger: {
+            each: 0.02,
+            from: 'start',
+          },
           ease: 'power2.inOut',
           duration: 1,
         },
         0
       )
 
-      // 2. Zoom out photo from scaleFrom to scaleTo (smooth depth settle)
+      // 2. Smooth unified zoom-out settling into natural uncropped composition
       tl.fromTo(
         validImages,
         {
           scale: scaleFrom,
-          filter: 'contrast(1.05)',
         },
         {
           scale: scaleTo,
-          filter: 'contrast(1)',
           ease: 'power2.out',
-          duration: 1.2,
+          duration: 1.15,
         },
         0
       )
@@ -163,65 +178,48 @@ export function AnimatedImageStrips({
     return () => {
       ctx.revert()
     }
-  }, [stripsData, direction, scaleFrom, scaleTo, scrub, startTrigger, endTrigger])
+  }, [stripsData, scaleFrom, scaleTo, scrub, startTrigger, endTrigger])
 
   return (
-    <div className={`relative flex flex-col group select-none ${className}`}>
-      {/* Sliced Image Viewport Container */}
+    <div className={`relative flex w-full flex-col select-none ${className}`}>
       <div
         ref={containerRef}
-        className={`relative w-full overflow-hidden rounded-xl bg-neutral-900 border border-neutral-800/80 shadow-2xl transition-all duration-300 ${aspectRatio}`}
+        className={`relative w-full overflow-hidden ${aspectRatio}`}
       >
-        {/* Subtle monochrome ambient backdrop */}
-        <div className="absolute inset-0 bg-neutral-950/60 pointer-events-none z-0" />
-
-        {/* Dynamic Vertical Strips */}
         {stripsData.map((strip, i) => (
           <div
             key={strip.index}
             ref={(el) => {
               stripsRef.current[i] = el
             }}
-            className="absolute inset-0 w-full h-full will-change-[clip-path]"
-            style={{
-              zIndex: stripCount - Math.abs(Math.floor(stripCount / 2) - i),
-            }}
+            className="absolute inset-0 h-full w-full will-change-[clip-path]"
+            style={{ zIndex: stripCount - i }}
           >
+            {/* Image strip */}
             <img
               ref={(el) => {
                 imagesRef.current[i] = el
               }}
               src={src}
               alt={i === 0 ? alt : ''}
-              loading="lazy"
-              className={`absolute inset-0 w-full h-full object-cover will-change-transform grayscale transition-all duration-500 group-hover:grayscale-[0.6] ${imgClassName}`}
+              loading={priority ? 'eager' : 'lazy'}
+              decoding="async"
+              fetchPriority={priority ? 'high' : 'auto'}
+              className={`absolute inset-0 h-full w-full will-change-transform ${imgClassName}`}
               style={{
+                objectFit,
+                objectPosition: 'center',
                 transformOrigin: '50% 50%',
-              }}
-            />
-            {/* Subtle Venetian blade edge shadow for depth */}
-            <div
-              className="absolute inset-0 pointer-events-none opacity-20 mix-blend-overlay"
-              style={{
-                background:
-                  'linear-gradient(90deg, rgba(0,0,0,0.5) 0%, rgba(255,255,255,0.05) 50%, rgba(0,0,0,0.5) 100%)',
               }}
             />
           </div>
         ))}
-
-        {/* Framing edge vignette */}
-        <div className="absolute inset-0 pointer-events-none rounded-xl ring-1 ring-inset ring-white/10" />
       </div>
-
-      {/* Optional Editorial Technical Annotation */}
       {caption && (
-        <div className="mt-2.5 flex items-center justify-between text-[11px] font-mono tracking-wider text-neutral-500 uppercase">
-          <span>{caption}</span>
-          <span className="opacity-60 tabular-nums">[{stripCount} SLICES • SCRUB]</span>
+        <div className="mt-3 text-[10px] text-[var(--text-muted)]">
+          {caption}
         </div>
       )}
     </div>
   )
 }
-

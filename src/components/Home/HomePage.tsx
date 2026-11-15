@@ -2,14 +2,13 @@ import { useEffect } from 'react'
 import Lenis from 'lenis'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
-import { useTheme } from '../../context/ThemeContext'
 import { HomeHeader } from './HomeHeader'
 import { HeroSection } from './HeroSection'
 import { DualEngineShowcase } from './DualEngineShowcase'
 import { AtmosphereSection } from './AtmosphereSection'
 import { InteractiveLibraryPreview } from './InteractiveLibraryPreview'
 import { PhilosophyManifesto } from './PhilosophyManifesto'
-import { TechnicalSpecs } from './TechnicalSpecs'
+import { FAQSection } from './FAQSection'
 import { HomeFooter } from './HomeFooter'
 
 gsap.registerPlugin(ScrollTrigger)
@@ -20,17 +19,14 @@ export interface HomePageProps {
 }
 
 export function HomePage({ onOpenLibrary, onImportDocument }: HomePageProps) {
-  const { currentTheme } = useTheme()
-  const isLight = currentTheme === 'light'
-
   // Initialize Lenis smooth scroll and bridge to GSAP ScrollTrigger
   useEffect(() => {
-    // Check user reduced motion preference
+    // Respect user reduced motion preference
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     if (prefersReducedMotion) return
 
     const lenis = new Lenis({
-      duration: 1.15,
+      duration: 1.05,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
       orientation: 'vertical',
       smoothWheel: true,
@@ -45,55 +41,56 @@ export function HomePage({ onOpenLibrary, onImportDocument }: HomePageProps) {
     gsap.ticker.add(tickerCallback)
     gsap.ticker.lagSmoothing(0)
 
-    // ScrollTrigger refresh to sync heights
-    ScrollTrigger.refresh()
+    // Recalculate ScrollTrigger on mount & images load
+    const refreshTimer = setTimeout(() => {
+      ScrollTrigger.refresh()
+    }, 150)
 
     return () => {
+      clearTimeout(refreshTimer)
       gsap.ticker.remove(tickerCallback)
       lenis.destroy()
+      ScrollTrigger.getAll().forEach((st) => st.kill())
     }
   }, [])
 
   return (
     <div
-      className={`min-h-screen w-full relative overflow-x-hidden selection:bg-neutral-800 selection:text-white transition-colors duration-300 ${
-        isLight ? 'bg-neutral-50 text-neutral-900' : 'bg-black text-neutral-100'
-      }`}
+      className="min-h-screen w-full relative overflow-x-hidden font-sans transition-colors duration-200"
       style={{
-        // Strict monochrome styling
-        backgroundColor: isLight ? '#fafafa' : '#000000',
+        backgroundColor: 'var(--bg-primary)',
+        color: 'var(--text-primary)',
       }}
     >
-      {/* Fixed Navigation Header */}
+      {/* Navigation Header */}
       <HomeHeader onOpenLibrary={onOpenLibrary} />
 
-      {/* Main Content Arc */}
-      <main className="w-full relative z-10 flex flex-col">
+      {/* Main Narrative Sections */}
+      <main className="relative z-10 flex w-full flex-col">
         {/* 1. Hero with Classical Fresco Strip Reveal */}
         <HeroSection
           onOpenLibrary={onOpenLibrary}
           onImportDocument={onImportDocument}
         />
 
-        {/* 2. Dual Engine Architectural Deep Dive */}
+        {/* 2. Dual Engine Architectural Comparison */}
         <DualEngineShowcase />
 
-        {/* 3. Midnight Reading & Noir Strip Reveal */}
+        {/* 3. Midnight Reading & Noir Visual Strip Reveal */}
         <AtmosphereSection />
 
-        {/* 4. 3D Tactile Books & Live Theme Catalog */}
+        {/* 4. Tactile Editorial Book Exemplars */}
         <InteractiveLibraryPreview onOpenLibrary={onOpenLibrary} />
 
-        {/* 5. Philosophy Manifesto & Adaline Serene Landscape Strip Reveal */}
+        {/* 5. Anti-Cloud Principle & Full-Width Starry Night Solitary Figure with Text Inside */}
         <PhilosophyManifesto />
 
-        {/* 6. High-Precision Engineering Spec Sheet */}
-        <TechnicalSpecs />
+        {/* 6. Comprehensive Reader FAQ Accordion */}
+        <FAQSection />
       </main>
 
-      {/* 7. Monumental Footer with Faded BUNKAI Sculpture */}
+      {/* 7. Monumental Footer with Faded BUNKAI Typographic Sculpture & CTA */}
       <HomeFooter onOpenLibrary={onOpenLibrary} />
     </div>
   )
 }
-

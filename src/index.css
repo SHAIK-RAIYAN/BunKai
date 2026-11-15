@@ -1,9 +1,34 @@
 @import "tailwindcss";
 
+@theme {
+  --font-serif: "Newsreader", "Source Serif 4", "Playfair Display", Georgia, "Times New Roman", serif;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --font-mono: "JetBrains Mono", "SF Mono", Menlo, Consolas, Monaco, monospace;
+}
+
 :root {
   --bg-primary: #000000;
-  --text-primary: #a0a0a0;
+  --text-primary: #f4f4f5;
+  --text-muted: #a1a1aa;
+  --text-faint: #52525b;
+  --border-color: rgba(255, 255, 255, 0.08);
+  --surface-card: rgba(255, 255, 255, 0.03);
+  --surface-raised: #0d0d0e;
+  --cta-bg: #ffffff;
+  --cta-text: #000000;
+  --header-bg: rgba(0, 0, 0, 0.85);
+  --scrollbar-thumb: #27272a;
+  --scrollbar-thumb-hover: #3f3f46;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+::selection {
+  background-color: var(--cta-bg);
+  color: var(--cta-text);
+}
+
+html {
+  scrollbar-gutter: stable;
 }
 
 html, body, #root {

@@ -1,121 +1,171 @@
-import { motion } from 'motion/react'
+
+import { useId } from 'react'
+import { motion, useReducedMotion } from 'motion/react'
 
 export interface CurvedArrowProps {
   label: string
-  sublabel?: string
   direction?: 'down-right' | 'up-right' | 'down-left' | 'up-left'
   className?: string
+
+  /** @deprecated Retained for compatibility with existing usages. */
   badge?: string
+
+  /** @deprecated Retained for compatibility with existing usages. */
+  sublabel?: string
+}
+
+const ARROW_PATHS: Record<NonNullable<CurvedArrowProps['direction']>, string> = {
+  'down-right':
+    'M 8 9 C 30 7, 53 16, 73 39 S 96 74, 109 88',
+
+  'up-right':
+    'M 8 91 C 30 93, 53 84, 73 61 S 96 26, 109 12',
+
+  'down-left':
+    'M 112 9 C 90 7, 67 16, 47 39 S 24 74, 11 88',
+
+  'up-left':
+    'M 112 91 C 90 93, 67 84, 47 61 S 24 26, 11 12',
 }
 
 export function CurvedArrow({
   label,
-  sublabel,
   direction = 'down-right',
   className = '',
-  badge,
 }: CurvedArrowProps) {
-  // SVG paths for different curving trajectories
-  const pathConfig = {
-    'down-right': {
-      d: 'M 10 10 Q 50 15, 65 55 T 85 90',
-      markerX: 85,
-      markerY: 90,
-      width: 100,
-      height: 100,
-      textPos: 'top-left',
-    },
-    'up-right': {
-      d: 'M 10 90 Q 40 85, 60 50 T 85 10',
-      markerX: 85,
-      markerY: 10,
-      width: 100,
-      height: 100,
-      textPos: 'bottom-left',
-    },
-    'down-left': {
-      d: 'M 90 10 Q 50 15, 35 55 T 15 90',
-      markerX: 15,
-      markerY: 90,
-      width: 100,
-      height: 100,
-      textPos: 'top-right',
-    },
-    'up-left': {
-      d: 'M 90 90 Q 60 85, 40 50 T 15 10',
-      markerX: 15,
-      markerY: 10,
-      width: 100,
-      height: 100,
-      textPos: 'bottom-right',
-    },
-  }[direction]
+  const generatedId = useId()
+  const markerId = `bunkai-arrow-${generatedId.replace(/:/g, '')}`
+
+  const prefersReducedMotion = useReducedMotion()
+
+  const labelAbove =
+    direction === 'down-right' || direction === 'down-left'
+
+  const pointsLeft = direction.endsWith('left')
+
+  const alignment = pointsLeft ? 'items-end' : 'items-start'
+  const textAlignment = pointsLeft ? 'text-right' : 'text-left'
+
+  const path = ARROW_PATHS[direction]
 
   return (
     <motion.div
-      initial={{ opacity: 0, scale: 0.96 }}
-      whileInView={{ opacity: 1, scale: 1 }}
-      viewport={{ once: true, margin: '-40px' }}
-      transition={{ duration: 0.6, ease: [0.23, 1, 0.32, 1] }}
-      className={`pointer-events-none select-none flex flex-col z-20 ${className}`}
+      role="note"
+      aria-label={label}
+      initial={
+        prefersReducedMotion
+          ? { opacity: 1, y: 0 }
+          : { opacity: 0, y: labelAbove ? 7 : -7 }
+      }
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.5 }}
+      transition={{
+        duration: prefersReducedMotion ? 0 : 0.55,
+        ease: [0.22, 1, 0.36, 1],
+      }}
+      className={`
+        pointer-events-none
+        flex w-fit max-w-[180px]
+        flex-col gap-1
+        text-[var(--text-secondary)]
+        ${alignment}
+        ${className}
+      `}
     >
-      <div className="flex flex-col gap-1 max-w-[220px]">
-        {badge && (
-          <span className="inline-flex items-center gap-1.5 self-start px-2 py-0.5 rounded-full text-[10px] font-mono uppercase tracking-widest bg-neutral-800/80 text-neutral-300 border border-neutral-700/60 shadow-sm">
-            <span className="w-1.5 h-1.5 rounded-full bg-neutral-400 animate-pulse" />
-            {badge}
-          </span>
-        )}
-        <p className="text-xs font-medium tracking-tight text-neutral-200 dark:text-neutral-200 leading-snug">
+      {labelAbove && (
+        <p
+          className={`
+            max-w-[180px]
+            font-serif text-[11px] sm:text-xs
+            italic leading-relaxed
+            tracking-[0.01em]
+            opacity-90
+            ${textAlignment}
+          `}
+        >
           {label}
         </p>
-        {sublabel && (
-          <p className="text-[11px] font-mono text-neutral-400 leading-tight">
-            {sublabel}
-          </p>
-        )}
-      </div>
+      )}
 
-      {/* Hand-crafted Organic SVG Curve */}
-      <svg
-        className="w-20 h-16 text-neutral-400/80 dark:text-neutral-500/80 my-1 overflow-visible"
-        viewBox={`0 0 ${pathConfig.width} ${pathConfig.height}`}
+      <motion.svg
+        viewBox="0 0 120 100"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
+        aria-hidden="true"
+        className="
+          block h-auto w-[76px]
+          overflow-visible
+          sm:w-[92px]
+        "
       >
         <defs>
           <marker
-            id={`arrow-head-${direction}`}
-            markerWidth="6"
-            markerHeight="6"
-            refX="4"
-            refY="3"
+            id={markerId}
+            viewBox="0 0 12 12"
+            markerWidth="10"
+            markerHeight="10"
+            refX="10"
+            refY="6"
             orient="auto"
+            markerUnits="userSpaceOnUse"
           >
-            <path d="M 0 0 L 6 3 L 0 6 z" fill="currentColor" />
+            <path
+              d="M 2 2 L 10 6 L 2 10"
+              stroke="currentColor"
+              strokeWidth="1.35"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              fill="none"
+            />
           </marker>
         </defs>
 
-        {/* Shadow blur line */}
-        <path
-          d={pathConfig.d}
-          stroke="rgba(0, 0, 0, 0.4)"
-          strokeWidth="2.5"
-          strokeLinecap="round"
-          strokeDasharray="3 3"
-        />
-
-        {/* Main curved filament line */}
-        <path
-          d={pathConfig.d}
+        <motion.path
+          d={path}
           stroke="currentColor"
-          strokeWidth="1.25"
+          strokeWidth="1.35"
           strokeLinecap="round"
-          strokeDasharray="4 3"
-          markerEnd={`url(#arrow-head-${direction})`}
+          strokeLinejoin="round"
+          strokeDasharray="1"
+          pathLength="1"
+          vectorEffect="non-scaling-stroke"
+          markerEnd={`url(#${markerId})`}
+          initial={{
+            pathLength: prefersReducedMotion ? 1 : 0,
+            opacity: prefersReducedMotion ? 0.8 : 0,
+          }}
+          whileInView={{
+            pathLength: 1,
+            opacity: 0.85,
+          }}
+          viewport={{ once: true, amount: 0.5 }}
+          transition={{
+            pathLength: {
+              duration: prefersReducedMotion ? 0 : 0.85,
+              delay: prefersReducedMotion ? 0 : 0.12,
+              ease: [0.22, 1, 0.36, 1],
+            },
+            opacity: {
+              duration: prefersReducedMotion ? 0 : 0.3,
+            },
+          }}
         />
-      </svg>
+      </motion.svg>
+
+      {!labelAbove && (
+        <p
+          className={`
+            max-w-[180px]
+            font-serif text-[11px] sm:text-xs
+            italic leading-relaxed
+            tracking-[0.01em]
+            opacity-90
+            ${textAlignment}
+          `}
+        >
+          {label}
+        </p>
+      )}
     </motion.div>
   )
 }
-

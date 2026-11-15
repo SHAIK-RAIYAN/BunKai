@@ -1,5 +1,4 @@
 import { motion } from 'motion/react'
-import { useTheme } from '../../context/ThemeContext'
 import { AnimatedSettingsIcon, AnimatedSidebarIcon } from './Icons'
 
 interface HeaderProps {
@@ -25,19 +24,17 @@ export function Header({
   onBackToHome,
   sidebarOpen = false,
 }: HeaderProps) {
-  const { currentTheme } = useTheme()
-  const isLight = currentTheme === 'light'
-
   return (
     <motion.header
       initial={{ y: -16, opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
       transition={{ duration: 0.25, ease: [0.23, 1, 0.32, 1] }}
-      className={`fixed top-0 left-0 right-0 h-14 flex items-center justify-between px-4 z-40 backdrop-blur-md border-b transition-colors select-none ${
-        isLight
-          ? 'bg-white/80 border-gray-200/80 text-gray-900'
-          : 'bg-black/60 border-white/10 text-white'
-      }`}
+      className="fixed top-0 left-0 right-0 h-14 flex items-center justify-between px-4 z-40 backdrop-blur-md border-b transition-colors select-none"
+      style={{
+        backgroundColor: 'var(--header-bg)',
+        borderColor: 'var(--border-color)',
+        color: 'var(--text-primary)',
+      }}
     >
       {/* Left: Sidebar Toggle & Back Action */}
       <div className="flex items-center gap-2">
