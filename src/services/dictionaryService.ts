@@ -1,12 +1,17 @@
 /**
- * BunKai Dictionary & Contextual Word Helper Service
+ * BunKai Dictionary & Word Helper Dispatcher
  * 
- * Strict Scope Enforcement:
- * Exclusively provides word definitions, pronunciation, vocabulary in context,
- * and simplified sentence explanations for readers.
- * 
- * Rejects general-purpose chatbot prompts, coding queries, trivia, and open-ended chit-chat.
+ * Free, Private, Key-Free Reading Assistant:
+ * - Single words -> Free Dictionary API (cached locally)
+ * - Sentences, phrases, idioms, words in context -> Local WebLLM via WebGPU
+ * - Strict scope enforcement (reading lexicon only; rejects coding, trivia, chat)
+ * - Zero remote AI calls, zero external API keys
  */
+
+import type {
+  ModelInitProgress,
+  SentenceExplanationResult,
+} from './localLlmService.ts'
 
 export interface WordMeaning {
   partOfSpeech: string
@@ -22,27 +27,22 @@ export interface WordDefinitionResult {
   phonetic?: string
   audioUrl?: string
   meanings: WordMeaning[]
-  source: 'dictionary-api' | 'ai' | 'fallback'
-}
-
-export interface SentenceExplanationResult {
-  originalText: string
-  targetWord?: string
-  simplifiedMeaning: string
-  contextualNuance?: string
-  keyVocabulary?: { word: string; meaning: string }[]
-  source: 'ai-context' | 'local-breakdown'
+  source: 'dictionary-api' | 'local-llm'
 }
 
 export type WordHelperResponse =
-  | { type: 'out-of-scope'; message: string }
   | { type: 'word-definition'; data: WordDefinitionResult }
   | { type: 'sentence-explanation'; data: SentenceExplanationResult }
+  | { type: 'out-of-scope'; message: string }
+  | { type: 'webgpu-unavailable'; message: string }
   | { type: 'error'; message: string }
 
-// Words or phrases commonly used for non-dictionary/general-purpose chatbot prompts
-const OUT_OF_SCOPE_PATTERNS = [
-  /\b(write|generate|code|create)\s+(a|an\s+)?(\w+\s+)*(script|program|function|code|website|app|essay|poem|song|story)\b/i,
+// In-memory cache for recent single-word dictionary lookups
+const dictionaryCache = new Map<string, WordDefinitionResult>()
+
+// Out-of-scope prompt patterns
+const NON_LEXICON_PATTERNS = [
+  /\b(write|generate|code|create|build)\s+(a|an\s+)?(\w+\s+)*(script|program|function|code|website|app|essay|poem|song|story)\b/i,
   /\b(who is|who was|who won|who invented|who wrote)\b/i,
   /\b(what is the capital of|how many people live in|tell me about the history of)\b/i,
   /\b(solve|calculate|compute)\s+\d+/i,
@@ -59,14 +59,14 @@ export function isOutOfScope(input: string): boolean {
   const trimmed = input.trim()
   if (!trimmed) return true
 
-  // If it matches general chatbot query patterns
-  for (const pattern of OUT_OF_SCOPE_PATTERNS) {
+  // Check against general AI prompt patterns
+  for (const pattern of NON_LEXICON_PATTERNS) {
     if (pattern.test(trimmed)) {
       return true
     }
   }
 
-  // If it looks like code syntax (e.g., function() {}, import x from y, <div>, const x =)
+  // Check for code syntax
   if (
     /^(const|let|var|function|def|class|import|export|SELECT\s+|<\w+>)/.test(trimmed) ||
     /=>|\{\s*return|\bconsole\.log\b/.test(trimmed)
@@ -78,22 +78,27 @@ export function isOutOfScope(input: string): boolean {
 }
 
 /**
- * Normalizes a word string for dictionary lookup (strips trailing punctuation, quotes, etc.)
+ * Normalizes a word string for dictionary lookup.
  */
 export function cleanWord(raw: string): string {
   return raw
     .trim()
-    .replace(/^["'“‘(]+/, '')
-    .replace(/[.,!?;:"'”’)]+$/, '')
+    .replace(/^["'“‘(«]+/, '')
+    .replace(/[.,!?;:"'”’)»]+$/, '')
     .toLowerCase()
 }
 
 /**
- * Looks up a single word using the Free Dictionary API.
+ * Looks up a single word using the Free Dictionary API with local caching.
  */
 export async function lookupWord(rawWord: string): Promise<WordDefinitionResult | null> {
   const word = cleanWord(rawWord)
   if (!word || word.includes(' ')) return null
+
+  // Check cache first
+  if (dictionaryCache.has(word)) {
+    return dictionaryCache.get(word)!
+  }
 
   try {
     const res = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word)}`)
@@ -116,14 +121,15 @@ export async function lookupWord(rawWord: string): Promise<WordDefinitionResult 
       }
     }
 
+    // Curate the top 1-2 most concise and relevant meanings per part of speech
     const meanings: WordMeaning[] = []
     if (Array.isArray(firstEntry.meanings)) {
-      for (const m of firstEntry.meanings) {
+      for (const m of firstEntry.meanings.slice(0, 2)) {
         const defs = Array.isArray(m.definitions)
-          ? m.definitions.slice(0, 3).map((d: { definition: string; example?: string; synonyms?: string[] }) => ({
+          ? m.definitions.slice(0, 2).map((d: { definition: string; example?: string; synonyms?: string[] }) => ({
               definition: d.definition,
               example: d.example,
-              synonyms: Array.isArray(d.synonyms) ? d.synonyms.slice(0, 4) : undefined,
+              synonyms: Array.isArray(d.synonyms) ? d.synonyms.slice(0, 3) : undefined,
             }))
           : []
 
@@ -136,182 +142,153 @@ export async function lookupWord(rawWord: string): Promise<WordDefinitionResult 
       }
     }
 
-    return {
+    const result: WordDefinitionResult = {
       word: firstEntry.word || word,
       phonetic,
       audioUrl,
       meanings,
       source: 'dictionary-api',
     }
+
+    // Cache successful lookup (keep max 100 entries)
+    if (dictionaryCache.size > 100) {
+      const firstKey = dictionaryCache.keys().next().value
+      if (firstKey) dictionaryCache.delete(firstKey)
+    }
+    dictionaryCache.set(word, result)
+
+    return result
   } catch (err) {
     console.warn(`Free Dictionary API error for "${word}":`, err)
     return null
   }
 }
 
+export type InputClassification =
+  | { kind: 'single-word'; word: string }
+  | { kind: 'word-with-context'; targetWord: string; sentence: string }
+  | { kind: 'sentence'; text: string }
+  | { kind: 'out-of-scope' }
+
 /**
- * Attempts to call the serverless /api/word-helper endpoint if available.
+ * Classifies the user's input into single word, word in context, or sentence.
  */
-async function callWordHelperApi(text: string, context?: string): Promise<SentenceExplanationResult | null> {
-  try {
-    const controller = new AbortController()
-    const timeout = setTimeout(() => controller.abort(), 4000)
-
-    const res = await fetch('/api/word-helper', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, context }),
-      signal: controller.signal,
-    })
-
-    clearTimeout(timeout)
-    if (!res.ok) return null
-
-    const json = await res.json()
-    if (json && json.simplifiedMeaning) {
-      return {
-        originalText: text,
-        targetWord: json.targetWord,
-        simplifiedMeaning: json.simplifiedMeaning,
-        contextualNuance: json.contextualNuance,
-        keyVocabulary: json.keyVocabulary,
-        source: 'ai-context',
-      }
-    }
-  } catch {
-    // API not mounted or timeout; fallback gracefully
+export function classifyInput(rawQuery: string): InputClassification {
+  const query = rawQuery.trim()
+  if (!query || isOutOfScope(query)) {
+    return { kind: 'out-of-scope' }
   }
-  return null
-}
 
-/**
- * Extract words from a sentence that are likely to be the core vocabulary.
- */
-function extractProminentWords(sentence: string): string[] {
-  const commonStopWords = new Set([
-    'the', 'be', 'to', 'of', 'and', 'a', 'in', 'that', 'have', 'i', 'it', 'for', 'not', 'on', 'with', 'he',
-    'as', 'you', 'do', 'at', 'this', 'but', 'his', 'by', 'from', 'they', 'we', 'say', 'her', 'she', 'or',
-    'an', 'will', 'my', 'one', 'all', 'would', 'there', 'their', 'what', 'so', 'up', 'out', 'if', 'about',
-    'who', 'get', 'which', 'go', 'me', 'when', 'make', 'can', 'like', 'time', 'no', 'just', 'him', 'know',
-    'take', 'people', 'into', 'year', 'your', 'good', 'some', 'could', 'them', 'see', 'other', 'than', 'then',
-    'now', 'look', 'only', 'come', 'its', 'over', 'think', 'also', 'back', 'after', 'use', 'two', 'how',
-    'our', 'work', 'first', 'well', 'way', 'even', 'new', 'want', 'because', 'any', 'these', 'give', 'day',
-    'most', 'us', 'is', 'was', 'are', 'were', 'been', 'had', 'has', 'very', 'did', 'does', 'said',
-  ])
-
-  const tokens = sentence
-    .replace(/[^\w\s-]/g, ' ')
-    .split(/\s+/)
-    .map(cleanWord)
-    .filter((w) => w.length > 3 && !commonStopWords.has(w))
-
-  // Return up to 3 unique prominent words
-  return Array.from(new Set(tokens)).slice(0, 3)
-}
-
-/**
- * Client-side semantic interpreter when offline or running without backend.
- */
-async function fallbackSentenceInterpreter(text: string, targetWord?: string): Promise<SentenceExplanationResult> {
-  const candidateWords = targetWord ? [cleanWord(targetWord)] : extractProminentWords(text)
-  const vocabList: { word: string; meaning: string }[] = []
-
-  for (const w of candidateWords) {
-    const lookedUp = await lookupWord(w)
-    if (lookedUp && lookedUp.meanings.length > 0) {
-      const topDef = lookedUp.meanings[0].definitions[0]?.definition
-      if (topDef) {
-        vocabList.push({
-          word: lookedUp.word,
-          meaning: `(${lookedUp.meanings[0].partOfSpeech}) ${topDef}`,
-        })
-      }
+  // Check for "What does [word] mean in [sentence]" pattern
+  const whatDoesMeanMatch = query.match(
+    /^what\s+does\s+["'“‘]?([A-Za-z'-]+)["'”’]?\s+mean\s+in\s*[:—–-]?\s*["'“‘]?(.*?)["'”’]?\??$/i
+  )
+  if (whatDoesMeanMatch && whatDoesMeanMatch[1] && whatDoesMeanMatch[2].length > 5) {
+    return {
+      kind: 'word-with-context',
+      targetWord: cleanWord(whatDoesMeanMatch[1]),
+      sentence: whatDoesMeanMatch[2].trim(),
     }
   }
 
-  // Generate clear plain-language breakdown
-  let simplified = ''
-  if (targetWord && vocabList.length > 0) {
-    simplified = `In this sentence, "${targetWord}" is used to describe: ${vocabList[0].meaning}.`
-  } else if (vocabList.length > 0) {
-    simplified = `This sentence expresses an idea centered on key terms like "${vocabList.map((v) => v.word).join('", "')}".`
-  } else {
-    simplified = `This passage conveys: "${text.trim()}".`
+  // Check for "Word — Sentence" or "Word - Sentence" or "Word: Sentence"
+  const dashMatch = query.match(/^([A-Za-z'-]{2,25})\s*(?:—|–|-|:)\s+(.+)$/)
+  if (dashMatch && dashMatch[2].split(/\s+/).length >= 3) {
+    return {
+      kind: 'word-with-context',
+      targetWord: cleanWord(dashMatch[1]),
+      sentence: dashMatch[2].trim(),
+    }
   }
 
-  return {
-    originalText: text,
-    targetWord,
-    simplifiedMeaning: simplified,
-    contextualNuance: 'Plain language reading clarification.',
-    keyVocabulary: vocabList.length > 0 ? vocabList : undefined,
-    source: 'local-breakdown',
+  // Single word: 1 or 2 tokens without sentence punctuation (. ! ?)
+  const tokens = query.split(/\s+/).filter(Boolean)
+  if (tokens.length <= 2 && !/[.!?]/.test(query)) {
+    return { kind: 'single-word', word: cleanWord(query) }
   }
+
+  return { kind: 'sentence', text: query }
 }
 
 /**
  * Main dispatcher for all Word Helper queries.
  */
-export async function queryWordHelper(rawQuery: string): Promise<WordHelperResponse> {
+export async function queryWordHelper(
+  rawQuery: string,
+  onProgress?: (progress: ModelInitProgress) => void
+): Promise<WordHelperResponse> {
   const query = rawQuery.trim()
   if (!query) {
     return { type: 'error', message: 'Please enter a word or sentence to explain.' }
   }
 
-  // 1. Strict Scope Check
-  if (isOutOfScope(query)) {
+  const classification = classifyInput(query)
+
+  // 1. Out of Scope Check
+  if (classification.kind === 'out-of-scope') {
     return {
       type: 'out-of-scope',
       message:
-        'I am BunKai’s reading dictionary assistant. I can only help you define words, explain phrases, or clarify sentences from your reading. Please enter a word (e.g. "ephemeral") or a sentence to explain.',
+        'I am BunKai’s reading dictionary assistant. I can only help you define words, explain phrases, or clarify sentences from your reading.',
     }
   }
 
-  // 2. Detect Mode: Single word vs. Word with context vs. Sentence
-  // Pattern: "Word - Sentence" or "Word in: Sentence"
-  const contextMatch = query.match(/^([A-Za-z'-]+)\s*(?:—|-|:|in)\s+(.+)$/i)
-
-  if (contextMatch && contextMatch[1].length < 30) {
-    const targetWord = contextMatch[1].trim()
-    const contextSentence = contextMatch[2].trim()
-
-    // Try serverless API first
-    const apiResult = await callWordHelperApi(contextSentence, targetWord)
-    if (apiResult) {
-      return { type: 'sentence-explanation', data: apiResult }
+  // 2. Single Word Lookup -> Free Dictionary API
+  if (classification.kind === 'single-word') {
+    const dictResult = await lookupWord(classification.word)
+    if (dictResult) {
+      return { type: 'word-definition', data: dictResult }
     }
 
-    // Fallback client breakdown
-    const fallback = await fallbackSentenceInterpreter(contextSentence, targetWord)
-    return { type: 'sentence-explanation', data: fallback }
-  }
-
-  // If input is 1 or 2 words without punctuation -> Single word lookup
-  const words = query.split(/\s+/).filter(Boolean)
-  if (words.length <= 2 && !query.includes('.') && !query.includes('!') && !query.includes('?')) {
-    const singleWordResult = await lookupWord(query)
-    if (singleWordResult) {
-      return { type: 'word-definition', data: singleWordResult }
-    }
-
-    // If Free Dictionary API didn't find the exact term, try serverless or intelligent breakdown
-    const apiResult = await callWordHelperApi(query)
-    if (apiResult) {
-      return { type: 'sentence-explanation', data: apiResult }
+    // If Free Dictionary API did not find it, try local LLM if WebGPU available
+    const { checkWebGPUSupport, explainWithLocalLlm } = await import('./localLlmService.ts')
+    const gpu = await checkWebGPUSupport()
+    if (gpu.supported) {
+      try {
+        const llmResult = await explainWithLocalLlm(query, classification.word, onProgress)
+        return { type: 'sentence-explanation', data: llmResult }
+      } catch (err: unknown) {
+        if (err instanceof Error && err.message === 'OUT_OF_SCOPE') {
+          return {
+            type: 'out-of-scope',
+            message: 'I am BunKai’s reading dictionary assistant. Please enter a valid word or sentence.',
+          }
+        }
+      }
     }
 
     return {
       type: 'error',
-      message: `Could not find a dictionary entry for "${query}". Check your spelling or try including the sentence where you saw it.`,
+      message: `Could not find a dictionary entry for "${classification.word}". Check the spelling or provide the sentence where you saw it.`,
     }
   }
 
-  // If input is a longer phrase or full sentence -> Sentence interpretation
-  const apiResult = await callWordHelperApi(query)
-  if (apiResult) {
-    return { type: 'sentence-explanation', data: apiResult }
+  // 3. Contextual Sentence or Word-with-Context -> Local WebLLM
+  const { checkWebGPUSupport, explainWithLocalLlm } = await import('./localLlmService.ts')
+  const gpuCheck = await checkWebGPUSupport()
+  if (!gpuCheck.supported) {
+    return {
+      type: 'webgpu-unavailable',
+      message:
+        'Contextual sentence explanations run locally in your browser using WebGPU, which is not supported on this browser or device. Single-word dictionary lookups remain available anytime.',
+    }
   }
 
-  const fallback = await fallbackSentenceInterpreter(query)
-  return { type: 'sentence-explanation', data: fallback }
+  try {
+    const targetWord = classification.kind === 'word-with-context' ? classification.targetWord : undefined
+    const textToExplain = classification.kind === 'word-with-context' ? classification.sentence : classification.text
+
+    const explanation = await explainWithLocalLlm(textToExplain, targetWord, onProgress)
+    return { type: 'sentence-explanation', data: explanation }
+  } catch (err: unknown) {
+    if (err instanceof Error && err.message === 'OUT_OF_SCOPE') {
+      return {
+        type: 'out-of-scope',
+        message:
+          'I am BunKai’s reading dictionary assistant. I can only help you define words, explain phrases, or clarify sentences from your reading.',
+      }
+    }
+    const msg = err instanceof Error ? err.message : 'An error occurred during local inference.'
+    return { type: 'error', message: msg }
+  }
 }

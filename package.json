@@ -12,6 +12,7 @@
     "seo:indexnow": "node scripts/indexnow.mjs"
   },
   "dependencies": {
+    "@mlc-ai/web-llm": "^0.2.88",
     "@number-flow/react": "^0.6.2",
     "@tanstack/react-virtual": "^3.14.26",
     "clsx": "^2.1.1",

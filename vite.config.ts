@@ -33,15 +33,19 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg}'],
-        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+        globIgnores: ['**/webLlmWorker*.js', '**/webllm*.js'],
+        maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
       },
     }),
   ],
   build: {
-    chunkSizeWarningLimit: 800,
+    chunkSizeWarningLimit: 1200,
     rollupOptions: {
       output: {
         manualChunks(id) {
+          if (id.includes('@mlc-ai/web-llm')) {
+            return 'webllm-engine'
+          }
           if (id.includes('pdfjs-dist')) {
             return 'pdf-engine'
           }

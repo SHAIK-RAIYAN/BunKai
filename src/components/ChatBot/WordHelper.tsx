@@ -1,70 +1,75 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
 import {
+  BookOpen,
   Volume2,
   Copy,
   Check,
   RotateCcw,
   X,
-  Send,
-  BookOpen,
-  Sparkles,
+  ArrowUp,
   Search,
-  BookA,
 } from 'lucide-react'
 import { useTheme } from '../../context/ThemeContext'
 import {
   queryWordHelper,
   type WordHelperResponse,
   type WordDefinitionResult,
-  type SentenceExplanationResult,
 } from '../../services/dictionaryService'
+import type {
+  ModelInitProgress,
+  SentenceExplanationResult,
+} from '../../services/localLlmService.ts'
 
-interface Message {
+interface Entry {
   id: string
-  sender: 'user' | 'assistant'
-  text: string
-  response?: WordHelperResponse
-  timestamp: number
+  query: string
+  response: WordHelperResponse
 }
 
-const STARTER_CHIPS = [
+const SAMPLE_SUGGESTIONS = [
   { label: 'Ephemeral', query: 'ephemeral' },
-  { label: 'Solipsism', query: 'solipsism' },
-  { label: 'Deferred the decision', query: 'The committee deferred the decision until Friday' },
-  { label: 'Not insensible to', query: 'He was not insensible to the charms of society' },
+  { label: 'Deferred the decision', query: 'The committee deferred the decision until Friday.' },
+  { label: 'Insensible to the charms', query: 'He was not insensible to the charms of society.' },
 ]
 
 export function WordHelper() {
   const [isOpen, setIsOpen] = useState(false)
   const [input, setInput] = useState('')
   const [isLoading, setIsLoading] = useState(false)
+  const [downloadProgress, setDownloadProgress] = useState<ModelInitProgress | null>(null)
+  const [entries, setEntries] = useState<Entry[]>([])
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [isPlayingAudio, setIsPlayingAudio] = useState(false)
-  const [messages, setMessages] = useState<Message[]>([])
 
+  const launcherRef = useRef<HTMLButtonElement | null>(null)
   const inputRef = useRef<HTMLTextAreaElement | null>(null)
-  const scrollAreaRef = useRef<HTMLDivElement | null>(null)
-  const { currentTheme } = useTheme()
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null)
+  const activeAudioRef = useRef<HTMLAudioElement | null>(null)
 
+  const { currentTheme } = useTheme()
   const isOled = currentTheme === 'oled'
   const isLight = currentTheme === 'light'
 
-  // Auto-scroll to bottom of messages
-  useEffect(() => {
-    if (scrollAreaRef.current) {
-      scrollAreaRef.current.scrollTop = scrollAreaRef.current.scrollHeight
-    }
-  }, [messages, isLoading])
-
-  // Focus input when opened
+  // Focus management: focus input on open, return to launcher on close
   useEffect(() => {
     if (isOpen) {
-      setTimeout(() => inputRef.current?.focus(), 100)
+      setTimeout(() => inputRef.current?.focus(), 80)
+    } else {
+      launcherRef.current?.focus()
+      // Stop any active audio when closed
+      if (activeAudioRef.current) {
+        activeAudioRef.current.pause()
+        activeAudioRef.current = null
+        setIsPlayingAudio(false)
+      }
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel()
+      }
     }
   }, [isOpen])
 
-  // Escape key closes helper
+  // Escape key closes panel
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && isOpen) {
@@ -76,23 +81,62 @@ export function WordHelper() {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [isOpen])
 
-  // Audio pronunciation
-  const handlePlayPronunciation = useCallback((word: string, audioUrl?: string) => {
-    if (audioUrl) {
-      setIsPlayingAudio(true)
-      const audio = new Audio(audioUrl)
-      audio.onended = () => setIsPlayingAudio(false)
-      audio.onerror = () => {
-        setIsPlayingAudio(false)
-        fallbackSpeechSynthesis(word)
+  // Clean up audio on unmount
+  useEffect(() => {
+    return () => {
+      if (activeAudioRef.current) {
+        activeAudioRef.current.pause()
+        activeAudioRef.current = null
       }
-      audio.play().catch(() => fallbackSpeechSynthesis(word))
-    } else {
-      fallbackSpeechSynthesis(word)
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel()
+      }
+      import('../../services/localLlmService.ts')
+        .then((m) => m.interruptLocalLlm())
+        .catch(() => {})
     }
   }, [])
 
-  const fallbackSpeechSynthesis = (word: string) => {
+  // Auto-scroll to bottom of entries only if already near bottom
+  useEffect(() => {
+    const container = scrollContainerRef.current
+    if (!container) return
+    const isNearBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 120
+    if (isNearBottom || entries.length <= 1) {
+      container.scrollTop = container.scrollHeight
+    }
+  }, [entries, isLoading, downloadProgress])
+
+  // Audio pronunciation playback
+  const handlePlayAudio = useCallback((word: string, audioUrl?: string) => {
+    if (activeAudioRef.current) {
+      activeAudioRef.current.pause()
+      activeAudioRef.current = null
+    }
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel()
+    }
+
+    if (audioUrl) {
+      setIsPlayingAudio(true)
+      const audio = new Audio(audioUrl)
+      activeAudioRef.current = audio
+      audio.onended = () => setIsPlayingAudio(false)
+      audio.onerror = () => {
+        setIsPlayingAudio(false)
+        activeAudioRef.current = null
+        fallbackSpeech(word)
+      }
+      audio.play().catch(() => {
+        setIsPlayingAudio(false)
+        fallbackSpeech(word)
+      })
+    } else {
+      fallbackSpeech(word)
+    }
+  }, [])
+
+  const fallbackSpeech = (word: string) => {
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       setIsPlayingAudio(true)
       const utterance = new SpeechSynthesisUtterance(word)
@@ -104,215 +148,174 @@ export function WordHelper() {
   }
 
   // Copy helper
-  const handleCopy = useCallback((textToCopy: string, id: string) => {
+  const handleCopy = useCallback((text: string, id: string) => {
     if (navigator.clipboard) {
-      navigator.clipboard.writeText(textToCopy).then(() => {
+      navigator.clipboard.writeText(text).then(() => {
         setCopiedId(id)
-        setTimeout(() => setCopiedId(null), 2000)
+        setTimeout(() => setCopiedId(null), 1800)
       })
     }
   }, [])
 
-  // Send Query
-  const handleSend = async (customQuery?: string) => {
-    const queryToSend = (customQuery || input).trim()
-    if (!queryToSend || isLoading) return
+  // Submit query
+  const handleSubmit = async (overrideText?: string) => {
+    const query = (overrideText || input).trim()
+    if (!query || isLoading) return
 
-    const userMessage: Message = {
-      id: `msg-${Date.now()}`,
-      sender: 'user',
-      text: queryToSend,
-      timestamp: Date.now(),
-    }
-
-    setMessages((prev) => [...prev, userMessage])
     setInput('')
     setIsLoading(true)
+    setDownloadProgress(null)
 
     try {
-      const response = await queryWordHelper(queryToSend)
-      const assistantMessage: Message = {
-        id: `asst-${Date.now()}`,
-        sender: 'assistant',
-        text: '',
+      const response = await queryWordHelper(query, (progress) => {
+        setDownloadProgress(progress)
+      })
+
+      const newEntry: Entry = {
+        id: `entry-${Date.now()}`,
+        query,
         response,
-        timestamp: Date.now(),
       }
-      setMessages((prev) => [...prev, assistantMessage])
-    } catch {
-      const errorMessage: Message = {
+      setEntries((prev) => [...prev, newEntry])
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Could not complete lookup.'
+      const errorEntry: Entry = {
         id: `err-${Date.now()}`,
-        sender: 'assistant',
-        text: '',
-        response: {
-          type: 'error',
-          message: 'An unexpected error occurred while searching. Please try again.',
-        },
-        timestamp: Date.now(),
+        query,
+        response: { type: 'error', message },
       }
-      setMessages((prev) => [...prev, errorMessage])
+      setEntries((prev) => [...prev, errorEntry])
     } finally {
       setIsLoading(false)
+      setDownloadProgress(null)
     }
   }
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
-      handleSend()
+      handleSubmit()
     }
-  }
-
-  const handleClearHistory = () => {
-    setMessages([])
-    setInput('')
   }
 
   return (
     <>
-      {/* Floating Bottom-Right Launcher Button */}
+      {/* Floating Launcher Button */}
       <div className="fixed bottom-6 right-6 z-40 select-none">
         <motion.button
+          ref={launcherRef}
           onClick={() => setIsOpen((prev) => !prev)}
-          whileHover={{ scale: 1.04 }}
-          whileTap={{ scale: 0.96 }}
-          className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-full border shadow-xl backdrop-blur-xl transition-all ${
+          whileHover={{ scale: 1.03 }}
+          whileTap={{ scale: 0.97 }}
+          className={`flex items-center gap-2 px-3.5 py-2.5 rounded-full border shadow-lg backdrop-blur-md transition-colors text-xs font-medium ${
             isOpen
               ? isLight
                 ? 'bg-zinc-900 text-white border-zinc-900'
                 : 'bg-white text-zinc-950 border-white'
               : isOled
-                ? 'bg-black/95 text-white border-white/20 hover:border-white/40 shadow-black'
+                ? 'bg-black text-zinc-200 border-white/15 hover:border-white/35 hover:text-white'
                 : isLight
-                  ? 'bg-white/95 text-zinc-900 border-zinc-200 hover:border-zinc-300 shadow-zinc-200/50'
-                  : 'bg-zinc-900/95 text-white border-white/10 hover:border-white/25 shadow-black'
+                  ? 'bg-white text-zinc-800 border-zinc-300 hover:border-zinc-400 hover:text-black'
+                  : 'bg-zinc-950 text-zinc-300 border-zinc-800 hover:border-zinc-700 hover:text-white'
           }`}
-          aria-label={isOpen ? 'Close Word Helper' : 'Open BunKai Word Helper'}
-          title="BunKai Word Helper (Dictionary & Sentence Clarifier)"
+          aria-label={isOpen ? 'Close Word Helper' : 'Open Word Helper (Dictionary)'}
+          title="Word Helper (Dictionary & Reading Clarification)"
         >
           {isOpen ? (
-            <X size={18} />
+            <X size={15} />
           ) : (
             <>
-              <div className="relative flex items-center justify-center">
-                <BookA size={18} className="opacity-90" />
-                <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-blue-500 animate-pulse" />
-              </div>
-              <span className="text-xs font-medium tracking-tight pr-1">Word Helper</span>
+              <BookOpen size={15} className="opacity-80" />
+              <span className="hidden sm:inline">Word Helper</span>
             </>
           )}
         </motion.button>
       </div>
 
-      {/* Floating Assistant Card */}
+      {/* Floating Editorial Dictionary Panel */}
       <AnimatePresence>
         {isOpen && (
           <motion.div
-            initial={{ opacity: 0, y: 16, scale: 0.96 }}
+            initial={{ opacity: 0, y: 12, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 16, scale: 0.96 }}
-            transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
-            className={`fixed bottom-20 right-6 z-50 w-[420px] max-w-[calc(100vw-2rem)] h-[580px] max-h-[82vh] flex flex-col rounded-2xl border shadow-2xl backdrop-blur-2xl overflow-hidden ${
+            exit={{ opacity: 0, y: 12, scale: 0.98 }}
+            transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
+            className={`fixed sm:bottom-20 sm:right-6 bottom-0 right-0 left-0 sm:left-auto w-full sm:w-[380px] h-[520px] max-h-[85vh] flex flex-col rounded-t-2xl sm:rounded-2xl border shadow-2xl backdrop-blur-xl overflow-hidden z-50 ${
               isOled
-                ? 'bg-black/95 border-white/15 text-white shadow-black'
+                ? 'bg-black/95 border-white/15 text-zinc-100'
                 : isLight
-                  ? 'bg-white/95 border-zinc-200 text-zinc-950 shadow-xl'
-                  : 'bg-zinc-900/95 border-white/10 text-white shadow-2xl'
+                  ? 'bg-white/95 border-zinc-200 text-zinc-900'
+                  : 'bg-zinc-950/95 border-zinc-800 text-zinc-100'
             }`}
           >
-            {/* Header */}
+            {/* Minimal Editorial Header */}
             <div
-              className={`p-4 border-b flex items-center justify-between transition-colors ${
-                isLight ? 'border-zinc-100 bg-zinc-50/50' : 'border-white/10 bg-white/[0.02]'
+              className={`px-4 py-3 border-b flex items-center justify-between transition-colors ${
+                isLight ? 'border-zinc-150 bg-zinc-50/50' : 'border-white/10 bg-white/[0.02]'
               }`}
             >
-              <div className="flex items-center gap-2.5">
-                <div
-                  className={`p-2 rounded-lg border ${
-                    isLight ? 'bg-white border-zinc-200' : 'bg-white/5 border-white/10'
-                  }`}
-                >
-                  <BookOpen size={16} className="opacity-80" />
-                </div>
+              <div className="flex items-center gap-2">
+                <BookOpen size={15} className="opacity-70" />
                 <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-sm font-semibold tracking-tight font-serif">Word Helper</h3>
-                    <span
-                      className={`text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded-full ${
-                        isLight ? 'bg-zinc-100 text-zinc-600' : 'bg-white/10 text-white/70'
-                      }`}
-                    >
-                      Lexicon
-                    </span>
-                  </div>
-                  <p className="text-[11px] opacity-60">Definitions & Contextual Meaning</p>
+                  <h3 className="text-xs font-semibold tracking-tight font-serif uppercase">
+                    Word Helper
+                  </h3>
+                  <p className="text-[10px] opacity-50">Reading Dictionary & Clarifier</p>
                 </div>
               </div>
 
               <div className="flex items-center gap-1">
-                {messages.length > 0 && (
+                {entries.length > 0 && (
                   <button
-                    onClick={handleClearHistory}
-                    className="p-1.5 rounded-lg opacity-60 hover:opacity-100 hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
-                    title="Clear history"
-                    aria-label="Clear chat history"
+                    onClick={() => setEntries([])}
+                    className="p-1.5 rounded opacity-50 hover:opacity-100 transition-opacity"
+                    title="Clear entries"
+                    aria-label="Clear entries"
                   >
-                    <RotateCcw size={14} />
+                    <RotateCcw size={13} />
                   </button>
                 )}
                 <button
                   onClick={() => setIsOpen(false)}
-                  className="p-1.5 rounded-lg opacity-60 hover:opacity-100 hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
+                  className="p-1.5 rounded opacity-50 hover:opacity-100 transition-opacity"
                   title="Close (Esc)"
-                  aria-label="Close assistant"
+                  aria-label="Close Word Helper"
                 >
-                  <X size={16} />
+                  <X size={15} />
                 </button>
               </div>
             </div>
 
-            {/* Scrollable Chat Area */}
+            {/* Scrollable Dictionary Content */}
             <div
-              ref={scrollAreaRef}
+              ref={scrollContainerRef}
               className="flex-1 p-4 overflow-y-auto space-y-4 text-xs select-text"
             >
-              {/* Welcome Screen when Empty */}
-              {messages.length === 0 && (
-                <div className="h-full flex flex-col justify-center items-center text-center p-4">
-                  <div
-                    className={`w-12 h-12 rounded-2xl flex items-center justify-center mb-3 border ${
-                      isLight ? 'bg-zinc-100 border-zinc-200' : 'bg-white/5 border-white/10'
-                    }`}
-                  >
-                    <Sparkles size={22} className="opacity-80" />
-                  </div>
-                  <h4 className="text-sm font-semibold tracking-tight mb-1">
-                    Understand what you read
-                  </h4>
-                  <p className="text-xs opacity-60 max-w-xs mb-5">
-                    Enter any unfamiliar word, idiom, or full sentence. BunKai explains the meaning
-                    without distractions.
+              {/* Initial State */}
+              {entries.length === 0 && !isLoading && (
+                <div className="h-full flex flex-col justify-center items-center text-center px-2 py-4">
+                  <p className="text-xs opacity-70 mb-4 max-w-xs font-serif leading-relaxed">
+                    Look up words, idioms, or sentences from your reading.
                   </p>
 
-                  {/* Suggestion Chips */}
-                  <div className="w-full flex flex-col gap-1.5 text-left">
+                  <div className="w-full space-y-1.5 text-left">
                     <span className="text-[10px] font-mono uppercase tracking-wider opacity-40 px-1">
-                      Quick Examples
+                      Examples
                     </span>
-                    {STARTER_CHIPS.map((chip, idx) => (
+                    {SAMPLE_SUGGESTIONS.map((item, idx) => (
                       <button
                         key={idx}
-                        onClick={() => handleSend(chip.query)}
-                        className={`w-full px-3 py-2 rounded-xl text-left border transition-all text-xs flex items-center justify-between group active:scale-[0.99] ${
+                        onClick={() => handleSubmit(item.query)}
+                        className={`w-full px-3 py-2 rounded-lg text-left border transition-all text-xs flex items-center justify-between group active:scale-[0.99] ${
                           isLight
-                            ? 'bg-zinc-50 border-zinc-200/80 hover:bg-zinc-100 hover:border-zinc-300'
-                            : 'bg-white/[0.03] border-white/10 hover:bg-white/[0.08] hover:border-white/20'
+                            ? 'bg-zinc-50 border-zinc-200 hover:bg-zinc-100 hover:border-zinc-300'
+                            : 'bg-white/[0.03] border-white/10 hover:bg-white/[0.07] hover:border-white/20'
                         }`}
                       >
-                        <span className="truncate opacity-90">{chip.label}</span>
+                        <span className="truncate opacity-85">{item.label}</span>
                         <Search
-                          size={12}
-                          className="opacity-40 group-hover:opacity-80 transition-opacity ml-2 shrink-0"
+                          size={11}
+                          className="opacity-30 group-hover:opacity-70 transition-opacity ml-2 shrink-0"
                         />
                       </button>
                     ))}
@@ -320,58 +323,81 @@ export function WordHelper() {
                 </div>
               )}
 
-              {/* Messages Flow */}
-              {messages.map((msg) => (
-                <div key={msg.id} className="space-y-2">
-                  {msg.sender === 'user' ? (
-                    <div className="flex justify-end">
-                      <div
-                        className={`max-w-[85%] px-3.5 py-2 rounded-2xl text-xs ${
-                          isLight
-                            ? 'bg-zinc-900 text-white rounded-br-xs'
-                            : 'bg-white/20 text-white rounded-br-xs'
-                        }`}
-                      >
-                        {msg.text}
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="flex justify-start">
-                      <div className="w-full space-y-2">
-                        {renderAssistantResponse(
-                          msg,
-                          isLight,
-                          copiedId,
-                          isPlayingAudio,
-                          handlePlayPronunciation,
-                          handleCopy
-                        )}
-                      </div>
-                    </div>
+              {/* Entries Flow */}
+              {entries.map((entry) => (
+                <div key={entry.id} className="space-y-2">
+                  {/* User query indicator (minimal line) */}
+                  <div className="text-[11px] font-mono opacity-50 border-b pb-1 border-current/10">
+                    Query: <span className="font-sans font-medium opacity-100">{entry.query}</span>
+                  </div>
+
+                  {/* Render Response */}
+                  {renderDictionaryResponse(
+                    entry,
+                    isLight,
+                    copiedId,
+                    isPlayingAudio,
+                    handlePlayAudio,
+                    handleCopy
                   )}
                 </div>
               ))}
 
-              {/* Loading Indicator */}
-              {isLoading && (
-                <div className="flex items-center gap-2 p-3 rounded-xl border border-white/5 bg-white/[0.02]">
-                  <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin opacity-50" />
-                  <span className="text-xs opacity-60 font-mono">Consulting reading lexicon...</span>
+              {/* Model Download & Initialization Progress State */}
+              {downloadProgress && (
+                <div
+                  className={`p-3.5 rounded-xl border space-y-2.5 ${
+                    isLight
+                      ? 'bg-zinc-50 border-zinc-200'
+                      : 'bg-white/[0.04] border-white/10'
+                  }`}
+                >
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-medium">Initializing Local AI</span>
+                    <span className="font-mono text-[11px] tabular-nums opacity-70">
+                      {Math.round(downloadProgress.progress * 100)}%
+                    </span>
+                  </div>
+
+                  {/* Progress Bar */}
+                  <div className="w-full h-1.5 bg-current/10 rounded-full overflow-hidden">
+                    <div
+                      className={`h-full transition-all duration-200 ${
+                        isLight ? 'bg-zinc-900' : 'bg-white'
+                      }`}
+                      style={{ width: `${Math.round(downloadProgress.progress * 100)}%` }}
+                    />
+                  </div>
+
+                  <p className="text-[11px] opacity-60 leading-relaxed">
+                    {downloadProgress.text || 'Loading model weights into browser cache...'}
+                  </p>
+                  <p className="text-[10px] opacity-40 font-mono">
+                    Initial download happens once. Subsequent reads run offline from cache.
+                  </p>
+                </div>
+              )}
+
+              {/* Loading Spinner for Dictionary Lookups */}
+              {isLoading && !downloadProgress && (
+                <div className="flex items-center gap-2 p-3 opacity-60 font-mono text-xs">
+                  <div className="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                  <span>Looking up definition...</span>
                 </div>
               )}
             </div>
 
-            {/* Input Footer */}
+            {/* Input Form Footer */}
             <div
               className={`p-3 border-t transition-colors ${
-                isLight ? 'border-zinc-100 bg-zinc-50/50' : 'border-white/10 bg-white/[0.02]'
+                isLight ? 'border-zinc-150 bg-zinc-50/50' : 'border-white/10 bg-white/[0.02]'
               }`}
             >
               <div
-                className={`relative flex items-end rounded-xl border transition-all ${
+                className={`relative flex items-center rounded-xl border transition-all ${
                   isLight
-                    ? 'bg-white border-zinc-200 focus-within:border-zinc-400'
-                    : 'bg-black/50 border-white/15 focus-within:border-white/35'
+                    ? 'bg-white border-zinc-300 focus-within:border-zinc-900'
+                    : 'bg-black/50 border-white/15 focus-within:border-white/40'
                 }`}
               >
                 <textarea
@@ -381,26 +407,26 @@ export function WordHelper() {
                   onKeyDown={handleKeyDown}
                   placeholder="Type a word or paste a sentence..."
                   rows={1}
-                  className="w-full py-2.5 pl-3.5 pr-10 bg-transparent resize-none outline-none text-xs leading-relaxed max-h-24 overflow-y-auto"
-                  style={{ minHeight: '38px' }}
+                  className="w-full py-2.5 pl-3 pr-9 bg-transparent resize-none outline-none text-xs leading-relaxed max-h-20"
+                  style={{ minHeight: '36px' }}
                 />
                 <button
-                  onClick={() => handleSend()}
+                  onClick={() => handleSubmit()}
                   disabled={!input.trim() || isLoading}
-                  className={`absolute right-1.5 bottom-1.5 p-1.5 rounded-lg transition-all disabled:opacity-30 disabled:cursor-not-allowed ${
+                  className={`absolute right-1.5 p-1.5 rounded-lg transition-all disabled:opacity-20 disabled:cursor-not-allowed ${
                     isLight
                       ? 'bg-zinc-900 text-white hover:bg-black'
                       : 'bg-white text-zinc-950 hover:bg-zinc-200'
                   }`}
-                  aria-label="Send query"
+                  aria-label="Search"
                   title="Submit (Enter)"
                 >
-                  <Send size={13} />
+                  <ArrowUp size={13} />
                 </button>
               </div>
 
-              <div className="mt-2 flex items-center justify-between text-[10px] opacity-40 px-1 font-mono">
-                <span>Strictly for word meanings & sentences</span>
+              <div className="mt-1.5 flex items-center justify-between text-[10px] opacity-40 px-1 font-mono">
+                <span>Reading dictionary & context</span>
                 <span>Enter ↵</span>
               </div>
             </div>
@@ -411,115 +437,123 @@ export function WordHelper() {
   )
 }
 
-function renderAssistantResponse(
-  msg: Message,
+function renderDictionaryResponse(
+  entry: Entry,
   isLight: boolean,
   copiedId: string | null,
   isPlayingAudio: boolean,
-  onPlayPronunciation: (word: string, audioUrl?: string) => void,
+  onPlayAudio: (word: string, audioUrl?: string) => void,
   onCopy: (text: string, id: string) => void
 ) {
-  const resp = msg.response
-  if (!resp) return null
+  const resp = entry.response
 
-  // 1. Strict Guardrail Notice
+  // 1. Out of Scope Notice
   if (resp.type === 'out-of-scope') {
     return (
       <div
-        className={`p-3.5 rounded-xl border ${
+        className={`p-3 rounded-lg border text-xs leading-relaxed ${
           isLight
-            ? 'bg-amber-500/5 border-amber-500/20 text-amber-900'
-            : 'bg-amber-500/10 border-amber-500/30 text-amber-200'
+            ? 'bg-zinc-50 border-zinc-200 text-zinc-700'
+            : 'bg-white/[0.03] border-white/10 text-zinc-300'
         }`}
       >
-        <div className="flex items-center gap-1.5 font-medium mb-1 text-xs">
-          <span>Reading Scope Restriction</span>
-        </div>
-        <p className="text-xs leading-relaxed opacity-90">{resp.message}</p>
+        <span className="font-medium block mb-1">Scope note</span>
+        <p className="opacity-90">{resp.message}</p>
       </div>
     )
   }
 
-  // 2. Error Message
+  // 2. WebGPU Unavailable on Device
+  if (resp.type === 'webgpu-unavailable') {
+    return (
+      <div
+        className={`p-3 rounded-lg border text-xs leading-relaxed ${
+          isLight
+            ? 'bg-zinc-50 border-zinc-200 text-zinc-700'
+            : 'bg-white/[0.03] border-white/10 text-zinc-300'
+        }`}
+      >
+        <span className="font-medium block mb-1">WebGPU Required for Sentences</span>
+        <p className="opacity-90">{resp.message}</p>
+      </div>
+    )
+  }
+
+  // 3. Error
   if (resp.type === 'error') {
     return (
       <div
-        className={`p-3.5 rounded-xl border ${
+        className={`p-3 rounded-lg border text-xs leading-relaxed ${
           isLight
-            ? 'bg-red-50 border-red-200 text-red-900'
-            : 'bg-red-500/10 border-red-500/25 text-red-200'
+            ? 'bg-zinc-50 border-zinc-200 text-zinc-700'
+            : 'bg-white/[0.03] border-white/10 text-zinc-300'
         }`}
       >
-        <p className="text-xs leading-relaxed">{resp.message}</p>
+        <p className="opacity-90">{resp.message}</p>
       </div>
     )
   }
 
-  // 3. Word Definition View
+  // 4. Word Definition View
   if (resp.type === 'word-definition') {
     const data = resp.data as WordDefinitionResult
     const copyText = `${data.word}${data.phonetic ? ` [${data.phonetic}]` : ''}: ${data.meanings
-      .map((m) => `(${m.partOfSpeech}) ${m.definitions[0]?.definition}`)
+      .map((m) => `(${m.partOfSpeech}) ${m.definitions.map((d) => d.definition).join(' ')}`)
       .join('; ')}`
 
     return (
       <div
-        className={`p-4 rounded-xl border space-y-3 ${
+        className={`p-3.5 rounded-xl border space-y-2.5 ${
           isLight
-            ? 'bg-white border-zinc-200/90 shadow-xs'
-            : 'bg-white/[0.03] border-white/10 shadow-md'
+            ? 'bg-white border-zinc-200 shadow-xs'
+            : 'bg-white/[0.03] border-white/10 shadow-sm'
         }`}
       >
-        {/* Top: Word title & pronunciation */}
-        <div className="flex items-start justify-between border-b pb-2.5 border-inherit">
+        <div className="flex items-start justify-between border-b pb-2 border-inherit">
           <div>
             <div className="flex items-center gap-2">
-              <h4 className="text-base font-serif font-bold tracking-tight capitalize">
+              <h4 className="text-sm font-serif font-bold tracking-tight capitalize">
                 {data.word}
               </h4>
               {data.phonetic && (
-                <span className="font-mono text-xs opacity-60">/{data.phonetic}/</span>
+                <span className="font-mono text-xs opacity-50">/{data.phonetic}/</span>
               )}
             </div>
-            <span className="text-[10px] font-mono uppercase tracking-wider opacity-40">
-              Dictionary Definition
-            </span>
           </div>
 
           <div className="flex items-center gap-1">
             <button
-              onClick={() => onPlayPronunciation(data.word, data.audioUrl)}
+              onClick={() => onPlayAudio(data.word, data.audioUrl)}
               disabled={isPlayingAudio}
-              className="p-1.5 rounded-md hover:bg-black/5 dark:hover:bg-white/10 opacity-70 hover:opacity-100 transition-colors"
-              title="Listen to pronunciation"
-              aria-label="Play pronunciation audio"
+              className="p-1 rounded opacity-60 hover:opacity-100 transition-opacity"
+              title="Pronounce word"
+              aria-label="Pronounce word"
             >
-              <Volume2 size={14} className={isPlayingAudio ? 'animate-pulse text-blue-400' : ''} />
+              <Volume2 size={13} className={isPlayingAudio ? 'animate-pulse' : ''} />
             </button>
             <button
-              onClick={() => onCopy(copyText, msg.id)}
-              className="p-1.5 rounded-md hover:bg-black/5 dark:hover:bg-white/10 opacity-70 hover:opacity-100 transition-colors"
+              onClick={() => onCopy(copyText, entry.id)}
+              className="p-1 rounded opacity-60 hover:opacity-100 transition-opacity"
               title="Copy definition"
-              aria-label="Copy definition to clipboard"
+              aria-label="Copy definition"
             >
-              {copiedId === msg.id ? <Check size={14} className="text-emerald-500" /> : <Copy size={14} />}
+              {copiedId === entry.id ? <Check size={13} /> : <Copy size={13} />}
             </button>
           </div>
         </div>
 
-        {/* Meanings */}
-        <div className="space-y-2.5 pt-1">
+        <div className="space-y-2">
           {data.meanings.map((meaning, mIdx) => (
             <div key={mIdx} className="space-y-1">
-              <span className="inline-block text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/10 opacity-80">
+              <span className="text-[10px] font-mono uppercase tracking-wider opacity-60 block">
                 {meaning.partOfSpeech}
               </span>
-              <ul className="space-y-1.5 pl-2 list-none">
+              <ul className="space-y-1 pl-1 list-none">
                 {meaning.definitions.map((def, dIdx) => (
                   <li key={dIdx} className="leading-relaxed">
                     <span className="opacity-90">{def.definition}</span>
                     {def.example && (
-                      <p className="mt-0.5 text-[11px] italic opacity-60 border-l border-current/20 pl-2">
+                      <p className="mt-0.5 text-[11px] italic opacity-60">
                         “{def.example}”
                       </p>
                     )}
@@ -533,60 +567,50 @@ function renderAssistantResponse(
     )
   }
 
-  // 4. Sentence / Context Meaning View
+  // 5. Sentence / Context Explanation View
   if (resp.type === 'sentence-explanation') {
     const data = resp.data as SentenceExplanationResult
     const copyText = `${data.targetWord ? `[${data.targetWord}] ` : ''}${data.simplifiedMeaning}`
 
     return (
       <div
-        className={`p-4 rounded-xl border space-y-3 ${
+        className={`p-3.5 rounded-xl border space-y-2.5 ${
           isLight
-            ? 'bg-white border-zinc-200/90 shadow-xs'
-            : 'bg-white/[0.03] border-white/10 shadow-md'
+            ? 'bg-white border-zinc-200 shadow-xs'
+            : 'bg-white/[0.03] border-white/10 shadow-sm'
         }`}
       >
-        <div className="flex items-start justify-between border-b pb-2.5 border-inherit">
-          <div>
-            <div className="flex items-center gap-2">
-              <h4 className="text-sm font-serif font-bold tracking-tight">
-                {data.targetWord ? `Meaning of “${data.targetWord}”` : 'Sentence Meaning'}
-              </h4>
-            </div>
-            <span className="text-[10px] font-mono uppercase tracking-wider opacity-40">
-              Contextual Reading Breakdown
-            </span>
-          </div>
-
+        <div className="flex items-start justify-between border-b pb-2 border-inherit">
+          <span className="text-[10px] font-mono uppercase tracking-wider opacity-50">
+            {data.targetWord ? `Meaning of “${data.targetWord}”` : 'Plain Meaning'}
+          </span>
           <button
-            onClick={() => onCopy(copyText, msg.id)}
-            className="p-1.5 rounded-md hover:bg-black/5 dark:hover:bg-white/10 opacity-70 hover:opacity-100 transition-colors"
+            onClick={() => onCopy(copyText, entry.id)}
+            className="p-1 rounded opacity-60 hover:opacity-100 transition-opacity"
             title="Copy explanation"
-            aria-label="Copy explanation to clipboard"
+            aria-label="Copy explanation"
           >
-            {copiedId === msg.id ? <Check size={14} className="text-emerald-500" /> : <Copy size={14} />}
+            {copiedId === entry.id ? <Check size={13} /> : <Copy size={13} />}
           </button>
         </div>
 
-        {/* Simplified Meaning */}
-        <div className="space-y-1.5">
+        <div className="space-y-1">
           <p className="text-xs leading-relaxed font-medium opacity-95">
             {data.simplifiedMeaning}
           </p>
           {data.contextualNuance && (
-            <p className="text-[11px] opacity-60 leading-relaxed italic border-l border-current/20 pl-2">
+            <p className="text-[11px] opacity-60 leading-relaxed italic">
               {data.contextualNuance}
             </p>
           )}
         </div>
 
-        {/* Key Vocabulary Chips */}
         {data.keyVocabulary && data.keyVocabulary.length > 0 && (
-          <div className="pt-2 border-t border-inherit space-y-1.5">
-            <span className="text-[10px] font-mono uppercase tracking-wider opacity-50">
-              Key Vocabulary
+          <div className="pt-2 border-t border-inherit space-y-1">
+            <span className="text-[10px] font-mono uppercase tracking-wider opacity-40">
+              Unfamiliar Vocabulary
             </span>
-            <div className="space-y-1">
+            <div className="space-y-0.5">
               {data.keyVocabulary.map((vocab, vIdx) => (
                 <div key={vIdx} className="text-[11px] leading-relaxed">
                   <span className="font-semibold">{vocab.word}: </span>
@@ -602,4 +626,3 @@ function renderAssistantResponse(
 
   return null
 }
-
