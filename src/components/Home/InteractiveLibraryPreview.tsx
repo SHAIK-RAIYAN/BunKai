@@ -32,7 +32,7 @@ const sampleBooks = [
     author: 'Walt Whitman',
     format: 'PDF' as const,
     year: '1856',
-    coverImage: '/images/adaline-landscape.jpg',
+    coverImage: '/images/surreal-staircase.webp',
   },
 ]
 

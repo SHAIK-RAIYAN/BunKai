@@ -104,7 +104,7 @@ export function BookCard3D({
           ${onSelect ? 'cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--text-primary)]' : ''}
         `}
       >
-        {/* Quiet monochrome cover artwork */}
+        {/* Subtle cover artwork with gently visible colors */}
         {coverImage && (
           <div className="absolute inset-0 -z-10 overflow-hidden">
             <img
@@ -112,14 +112,14 @@ export function BookCard3D({
               alt=""
               loading="lazy"
               decoding="async"
-              className="h-full w-full object-cover grayscale contrast-125 opacity-[0.24]"
+              className="h-full w-full object-cover saturate-[0.5] contrast-110 opacity-[0.32] transition-opacity duration-300"
             />
             <div
               className="absolute inset-0"
               style={{
                 background:
                   'linear-gradient(180deg, var(--surface-card) 0%, transparent 42%, var(--surface-card) 100%)',
-                opacity: 0.9,
+                opacity: 0.85,
               }}
             />
           </div>
