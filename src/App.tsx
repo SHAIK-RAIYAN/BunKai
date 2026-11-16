@@ -172,8 +172,8 @@ function AppContent() {
         </AppShell>
       )}
 
-      {/* Floating Reading Lexicon & Contextual Word Helper */}
-      <WordHelper />
+      {/* Floating Reading Lexicon & Contextual Word Helper (home & library views) */}
+      {currentView !== 'reader' && <WordHelper />}
     </>
   )
 }

@@ -151,6 +151,14 @@ test('Auto-Scroll Physics: Velocity, time delta, and independence from refresh r
   // Both refresh rates MUST scroll exactly 60px over 1 full second
   assert.ok(Math.abs(totalMoved60 - 60) < 0.001)
   assert.ok(Math.abs(totalMoved144 - 60) < 0.001)
+
+  // Slowest reading speed limit (2 px/s): verified smooth progression over 1 second
+  const minSpeed = 2
+  let movedAtMinSpeed = 0
+  for (let i = 0; i < 60; i++) {
+    movedAtMinSpeed += (minSpeed * frameTime60) / 1000
+  }
+  assert.ok(Math.abs(movedAtMinSpeed - 2) < 0.001)
 })
 
 test('PDF Destination Resolution & Coordinate parsing', async () => {

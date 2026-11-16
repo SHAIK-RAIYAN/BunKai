@@ -2,7 +2,10 @@ import {
   ArrowUp,
   BookOpen,
   Check,
+  ChevronUp,
   Copy,
+  Pause,
+  Play,
   RotateCcw,
   Search,
   Volume2,
@@ -11,6 +14,7 @@ import {
 import { AnimatePresence, motion } from 'motion/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTheme } from '../../context/ThemeContext'
+import { DynamicNumber } from '../UI/DynamicNumber'
 import {
   queryWordHelper,
   type WordDefinitionResult,
@@ -20,6 +24,17 @@ import type {
   ModelInitProgress,
   SentenceExplanationResult,
 } from '../../services/localLlmService.ts'
+
+export interface AutoScrollControlProps {
+  isPlaying: boolean
+  speed: number
+  onToggle: () => void
+  onSpeedChange: (speed: number) => void
+}
+
+export interface WordHelperProps {
+  autoScroll?: AutoScrollControlProps
+}
 
 interface Entry {
   id: string
@@ -33,8 +48,16 @@ const SAMPLE_SUGGESTIONS = [
   { label: 'Insensible to the charms', query: 'He was not insensible to the charms of society.' },
 ]
 
-export function WordHelper() {
+const SPEED_PRESETS = [
+  { label: 'Slow', speed: 10 },
+  { label: 'Normal', speed: 35 },
+  { label: 'Brisk', speed: 70 },
+  { label: 'Fast', speed: 110 },
+]
+
+export function WordHelper({ autoScroll }: WordHelperProps = {}) {
   const [isOpen, setIsOpen] = useState(false)
+  const [isSpeedExpanded, setIsSpeedExpanded] = useState(false)
   const [input, setInput] = useState('')
   const [isLoading, setIsLoading] = useState(false)
   const [downloadProgress, setDownloadProgress] = useState<ModelInitProgress | null>(null)
@@ -43,6 +66,7 @@ export function WordHelper() {
   const [isPlayingAudio, setIsPlayingAudio] = useState(false)
 
   const launcherRef = useRef<HTMLButtonElement | null>(null)
+  const speedHudRef = useRef<HTMLDivElement | null>(null)
   const inputRef = useRef<HTMLTextAreaElement | null>(null)
   const scrollContainerRef = useRef<HTMLDivElement | null>(null)
   const activeAudioRef = useRef<HTMLAudioElement | null>(null)
@@ -80,6 +104,57 @@ export function WordHelper() {
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [isOpen])
+
+  // Collapse speed popover when clicking anywhere outside or pressing Escape
+  useEffect(() => {
+    if (!isSpeedExpanded) return
+
+    const handlePointerDown = (e: Event) => {
+      if (speedHudRef.current && !speedHudRef.current.contains(e.target as Node)) {
+        setIsSpeedExpanded(false)
+      }
+    }
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsSpeedExpanded(false)
+      }
+    }
+
+    const handleWindowBlur = () => {
+      setIsSpeedExpanded(false)
+    }
+
+    document.addEventListener('pointerdown', handlePointerDown, true)
+    document.addEventListener('mousedown', handlePointerDown, true)
+    document.addEventListener('touchstart', handlePointerDown, true)
+    document.addEventListener('keydown', handleKeyDown)
+    window.addEventListener('blur', handleWindowBlur)
+
+    const iframes = document.querySelectorAll('iframe')
+    iframes.forEach((iframe) => {
+      try {
+        iframe.contentDocument?.addEventListener('pointerdown', handlePointerDown, true)
+      } catch {
+        // Ignore cross-origin
+      }
+    })
+
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown, true)
+      document.removeEventListener('mousedown', handlePointerDown, true)
+      document.removeEventListener('touchstart', handlePointerDown, true)
+      document.removeEventListener('keydown', handleKeyDown)
+      window.removeEventListener('blur', handleWindowBlur)
+      iframes.forEach((iframe) => {
+        try {
+          iframe.contentDocument?.removeEventListener('pointerdown', handlePointerDown, true)
+        } catch {
+          // Ignore
+        }
+      })
+    }
+  }, [isSpeedExpanded])
 
   // Clean up audio on unmount
   useEffect(() => {
@@ -200,33 +275,193 @@ export function WordHelper() {
 
   return (
     <>
-      {/* Floating Launcher Button */}
-      <div className="fixed bottom-6 right-6 z-40 select-none">
+      {/* Floating Bottom Toolbar: Auto-Scroll Pill and Word Helper Launcher Side by Side */}
+      <div className="fixed bottom-6 right-6 z-40 select-none flex items-center gap-2">
+        {autoScroll && (
+          <div ref={speedHudRef} className="relative">
+            {/* Speed Configuration Popover */}
+            <AnimatePresence>
+              {isSpeedExpanded && (
+                <motion.div
+                  initial={{ opacity: 0, y: 8, scale: 0.95 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 8, scale: 0.95 }}
+                  transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
+                  className={`absolute bottom-full right-0 mb-3 w-64 p-4 rounded-xl border backdrop-blur-xl shadow-2xl ${
+                    isOled
+                      ? 'bg-black/95 border-white/15 text-zinc-100 shadow-[0_20px_50px_rgba(0,0,0,0.9)]'
+                      : isLight
+                        ? 'bg-white/95 border-zinc-200 text-zinc-900 shadow-xl'
+                        : 'bg-zinc-950/95 border-zinc-800 text-zinc-100 shadow-2xl'
+                  }`}
+                >
+                  <div className="flex items-center justify-between mb-3">
+                    <span className="text-xs font-medium tracking-wide opacity-70">
+                      Auto-Scroll Speed
+                    </span>
+                    <span className="text-xs font-mono tabular-nums font-semibold">
+                      <DynamicNumber value={autoScroll.speed} suffix=" px/s" />
+                    </span>
+                  </div>
+
+                  {/* Slider: min 2px/s up to 150px/s */}
+                  <div className="mb-3.5">
+                    <input
+                      type="range"
+                      min="2"
+                      max="150"
+                      step="1"
+                      value={autoScroll.speed}
+                      onChange={(e) =>
+                        autoScroll.onSpeedChange(Math.max(2, Number(e.target.value)))
+                      }
+                      className="w-full h-1.5 rounded-lg appearance-none cursor-pointer bg-zinc-200 dark:bg-zinc-700 accent-zinc-900 dark:accent-white"
+                      aria-label="Adjust auto-scroll speed"
+                    />
+                    <div className="flex justify-between items-center mt-1 text-[10px] font-mono opacity-50">
+                      <span>2 px/s</span>
+                      <span>150 px/s</span>
+                    </div>
+                  </div>
+
+                  {/* Speed Presets */}
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {SPEED_PRESETS.map((preset) => (
+                      <button
+                        key={preset.label}
+                        onClick={() => autoScroll.onSpeedChange(preset.speed)}
+                        className={`py-1 rounded text-[11px] font-medium transition-transform active:scale-[0.97] transition-colors ${
+                          autoScroll.speed === preset.speed
+                            ? isLight
+                              ? 'bg-zinc-900 text-white'
+                              : 'bg-white/20 text-white'
+                            : isLight
+                              ? 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200'
+                              : 'bg-white/5 text-zinc-300 hover:bg-white/10'
+                        }`}
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/* Small Compact Auto-Scroll Pill */}
+            <div
+              className={`flex items-center h-10 rounded-full border shadow-lg backdrop-blur-md transition-colors ${
+                isOled
+                  ? 'bg-black text-zinc-200 border-white/15'
+                  : isLight
+                    ? 'bg-white text-zinc-800 border-zinc-300'
+                    : 'bg-zinc-950 text-zinc-300 border-zinc-800'
+              }`}
+            >
+              {/* Play / Pause Toggle Button without 'Auto' text */}
+              <button
+                onClick={autoScroll.onToggle}
+                className={`flex items-center gap-1.5 pl-3 pr-2 h-full rounded-l-full text-xs font-medium transition-colors ${
+                  autoScroll.isPlaying
+                    ? 'text-emerald-500 dark:text-emerald-400'
+                    : isLight
+                      ? 'text-zinc-700 hover:text-black'
+                      : 'text-zinc-300 hover:text-white'
+                }`}
+                aria-label={
+                  autoScroll.isPlaying ? 'Pause automatic scrolling' : 'Start automatic scrolling'
+                }
+                title={
+                  autoScroll.isPlaying ? 'Pause auto-scroll' : 'Start auto-scroll'
+                }
+              >
+                {/* Active Pulse indicator */}
+                <span className="relative flex h-2 w-2">
+                  {autoScroll.isPlaying && (
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                  )}
+                  <span
+                    className={`relative inline-flex rounded-full h-2 w-2 ${
+                      autoScroll.isPlaying
+                        ? 'bg-emerald-500'
+                        : isLight
+                          ? 'bg-zinc-400'
+                          : 'bg-zinc-500'
+                    }`}
+                  />
+                </span>
+
+                {/* Subtle Play / Pause icon */}
+                {autoScroll.isPlaying ? (
+                  <Pause size={13} className="fill-current" />
+                ) : (
+                  <Play size={13} className="fill-current translate-x-0.5" />
+                )}
+              </button>
+
+              {/* Vertical subtle divider */}
+              <div
+                className={`h-4 w-px ${
+                  isLight ? 'bg-zinc-200' : 'bg-white/10'
+                }`}
+              />
+
+              {/* Small Up Arrow for popup of speed setting */}
+              <button
+                onClick={() => {
+                  setIsSpeedExpanded((prev) => !prev)
+                  if (!isSpeedExpanded) setIsOpen(false)
+                }}
+                className={`flex items-center justify-center pl-1.5 pr-2.5 h-full rounded-r-full text-xs transition-colors opacity-70 hover:opacity-100 ${
+                  isSpeedExpanded
+                    ? isLight
+                      ? 'bg-zinc-100 opacity-100'
+                      : 'bg-white/15 opacity-100'
+                    : isLight
+                      ? 'hover:bg-zinc-100'
+                      : 'hover:bg-white/10'
+                }`}
+                aria-label="Auto-scroll speed settings"
+                title={`Speed: ${autoScroll.speed} px/s (Click to adjust)`}
+              >
+                <ChevronUp
+                  size={14}
+                  className={`transition-transform duration-200 ${
+                    isSpeedExpanded ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Word Helper Launcher Button (Side by side with scroll button) */}
         <motion.button
           ref={launcherRef}
-          onClick={() => setIsOpen((prev) => !prev)}
+          onClick={() => {
+            setIsOpen((prev) => !prev)
+            if (!isOpen) setIsSpeedExpanded(false)
+          }}
           whileHover={{ scale: 1.03 }}
           whileTap={{ scale: 0.97 }}
-          className={`flex items-center gap-2 px-3.5 py-2.5 rounded-full border shadow-lg backdrop-blur-md transition-colors text-xs font-medium ${isOpen
-            ? isLight
-              ? 'bg-zinc-900 text-white border-zinc-900'
-              : 'bg-white text-zinc-950 border-white'
-            : isOled
-              ? 'bg-black text-zinc-200 border-white/15 hover:border-white/35 hover:text-white'
-              : isLight
-                ? 'bg-white text-zinc-800 border-zinc-300 hover:border-zinc-400 hover:text-black'
-                : 'bg-zinc-950 text-zinc-300 border-zinc-800 hover:border-zinc-700 hover:text-white'
-            }`}
+          className={`flex items-center justify-center h-10 w-10 rounded-full border shadow-lg backdrop-blur-md transition-colors text-xs font-medium ${
+            isOpen
+              ? isLight
+                ? 'bg-zinc-900 text-white border-zinc-900'
+                : 'bg-white text-zinc-950 border-white'
+              : isOled
+                ? 'bg-black text-zinc-200 border-white/15 hover:border-white/35 hover:text-white'
+                : isLight
+                  ? 'bg-white text-zinc-800 border-zinc-300 hover:border-zinc-400 hover:text-black'
+                  : 'bg-zinc-950 text-zinc-300 border-zinc-800 hover:border-zinc-700 hover:text-white'
+          }`}
           aria-label={isOpen ? 'Close Word Helper' : 'Open Word Helper (Dictionary)'}
           title="Word Helper (Dictionary & Reading Clarification)"
         >
           {isOpen ? (
             <X size={15} />
           ) : (
-            <>
-              <BookOpen size={15}  />
-
-            </>
+            <BookOpen size={15} />
           )}
         </motion.button>
       </div>

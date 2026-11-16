@@ -358,11 +358,11 @@ export function SettingsPanel({
                 </div>
                 <input
                   type="range"
-                  min="15"
+                  min="2"
                   max="150"
-                  step="5"
+                  step="1"
                   value={autoScrollSpeed}
-                  onChange={(e) => setAutoScrollSpeed(Number(e.target.value))}
+                  onChange={(e) => setAutoScrollSpeed(Math.max(2, Number(e.target.value)))}
                   className="w-full h-1.5 rounded-lg appearance-none cursor-pointer bg-gray-200 dark:bg-zinc-700"
                 />
               </div>
