@@ -43,13 +43,8 @@ export function AnimatedImageStrips({
   const stripsRef = useRef<(HTMLDivElement | null)[]>([])
   const imagesRef = useRef<(HTMLImageElement | null)[]>([])
 
-  // Dynamic responsive strip count: lighter on mobile for fluid 120fps scrub
-  const [stripCount, setStripCount] = useState(() => {
-    if (customStripCount) return customStripCount
-    if (typeof window !== 'undefined' && window.innerWidth < 640) return 10
-    if (typeof window !== 'undefined' && window.innerWidth < 1024) return 14
-    return 18
-  })
+  // Dynamic responsive strip count: deterministic initial value for SSR hydration, then adapted on mount
+  const [stripCount, setStripCount] = useState(() => customStripCount || 18)
 
   useEffect(() => {
     if (customStripCount) return
@@ -59,6 +54,7 @@ export function AnimatedImageStrips({
       else if (w < 1024) setStripCount(14)
       else setStripCount(18)
     }
+    updateCount()
     window.addEventListener('resize', updateCount, { passive: true })
     return () => window.removeEventListener('resize', updateCount)
   }, [customStripCount])

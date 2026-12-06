@@ -68,6 +68,7 @@ export function HomeHeader({ onOpenLibrary }: HomeHeaderProps) {
           {/* Theme Toggle — single Contrast icon, no text */}
           <button
             onClick={cycleTheme}
+            suppressHydrationWarning
             className="w-9 h-9 rounded-lg border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--text-muted)] transition-all active:scale-[0.95] flex items-center justify-center"
             title={`Current theme: ${currentTheme}. Click to cycle: OLED → Dark → Light`}
             aria-label={`Toggle theme, currently ${currentTheme}`}
