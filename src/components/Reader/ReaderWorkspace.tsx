@@ -45,6 +45,18 @@ export function ReaderWorkspace({
     lastUpdated: 0,
   })
 
+  // Expose active document for ?ragdebug=1 dev extraction harness
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.location.search.includes('ragdebug=1')) return
+    const win = window as Window & {
+      __bunkaiActiveDoc?: { documentMeta: DocumentMetadata; fileBlob: Blob }
+    }
+    win.__bunkaiActiveDoc = { documentMeta, fileBlob }
+    return () => {
+      delete win.__bunkaiActiveDoc
+    }
+  }, [documentMeta, fileBlob])
+
   // 1. Setup Auto-Scroll
   const { isPlaying, toggleAutoScroll, stopAutoScroll: _stopAutoScroll } = useAutoScroll({
     containerRef: scrollContainerRef,
