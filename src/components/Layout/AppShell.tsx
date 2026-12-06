@@ -234,8 +234,8 @@ export function AppShell({
 
       {/* Main Content Area: Expands seamlessly to 100% of viewport in Immersive mode */}
       <main
-        className={`flex-1 w-full overflow-hidden relative transition-all duration-200 ${
-          isImmersive ? 'h-full mt-0' : 'h-[calc(100vh-3.5rem)] mt-14'
+        className={`flex-1 min-h-0 w-full overflow-hidden relative transition-all duration-200 ${
+          isImmersive ? 'h-full mt-0' : 'mt-14'
         }`}
       >
         {children}

@@ -52,11 +52,12 @@ export function Header({
         {showBackButton && onBackToLibrary && (
           <button
             onClick={onBackToLibrary}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium opacity-80 hover:opacity-100 hover:bg-black/5 dark:hover:bg-white/10 transition-transform active:scale-[0.96] transition-colors"
+            className="flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-lg text-xs font-medium opacity-80 hover:opacity-100 hover:bg-black/5 dark:hover:bg-white/10 transition-transform active:scale-[0.96] transition-colors"
             title="Back to library"
+            aria-label="Back to library"
           >
             <svg
-              className="w-3.5 h-3.5"
+              className="w-3.5 h-3.5 shrink-0"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -64,18 +65,19 @@ export function Header({
             >
               <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
             </svg>
-            <span>Library</span>
+            <span className="hidden sm:inline">Library</span>
           </button>
         )}
 
         {!showBackButton && onBackToHome && (
           <button
             onClick={onBackToHome}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium opacity-80 hover:opacity-100 hover:bg-black/5 dark:hover:bg-white/10 transition-transform active:scale-[0.96] transition-colors"
+            className="flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-lg text-xs font-medium opacity-80 hover:opacity-100 hover:bg-black/5 dark:hover:bg-white/10 transition-transform active:scale-[0.96] transition-colors"
             title="Back to home page"
+            aria-label="Back to home page"
           >
             <svg
-              className="w-3.5 h-3.5"
+              className="w-3.5 h-3.5 shrink-0"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -83,15 +85,15 @@ export function Header({
             >
               <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
             </svg>
-            <span>Home</span>
+            <span className="hidden sm:inline">Home</span>
           </button>
         )}
       </div>
 
       {/* Center: Title / Logo */}
-      <div className="flex-1 min-w-0 max-w-md mx-auto flex items-center justify-center px-2">
+      <div className="flex-1 min-w-0 flex items-center justify-center overflow-hidden px-2">
         {title ? (
-          <div className="flex items-center gap-2 min-w-0 max-w-full">
+          <div className="flex items-center justify-center gap-1.5 min-w-0 max-w-full sm:max-w-[260px] md:max-w-[320px] overflow-hidden whitespace-nowrap">
             {format && (
               <span className="shrink-0 text-[10px] font-mono font-bold uppercase px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/10 opacity-70">
                 {format}
@@ -99,6 +101,7 @@ export function Header({
             )}
             <h1
               className="text-xs font-medium truncate whitespace-nowrap min-w-0 opacity-90"
+              style={{ whiteSpace: 'nowrap', textWrap: 'nowrap' }}
               title={title}
             >
               {title}
@@ -107,11 +110,11 @@ export function Header({
         ) : (
           <div
             onClick={onBackToHome}
-            className="flex items-center gap-2 cursor-pointer group"
+            className="flex items-center gap-2 cursor-pointer group whitespace-nowrap"
             title="Return to Home"
           >
-            <img src="/Bunkai-Chi-logo.png" alt="BunKai Logo" className="h-5 w-5 transition-transform group-hover:scale-105" />
-            <span className="text-sm font-semibold tracking-wide">BunKai</span>
+            <img src="/Bunkai-Chi-logo.png" alt="BunKai Logo" className="h-5 w-5 shrink-0 transition-transform group-hover:scale-105" />
+            <span className="text-sm font-semibold tracking-wide whitespace-nowrap">BunKai</span>
           </div>
         )}
       </div>

@@ -89,19 +89,17 @@ export function cleanWord(raw: string): string {
 }
 
 /**
- * Looks up a single word using the Free Dictionary API with local caching.
+ * Fetches a single exact word from Free Dictionary API with a 4s timeout.
  */
-export async function lookupWord(rawWord: string): Promise<WordDefinitionResult | null> {
-  const word = cleanWord(rawWord)
-  if (!word || word.includes(' ')) return null
-
-  // Check cache first
-  if (dictionaryCache.has(word)) {
-    return dictionaryCache.get(word)!
-  }
+async function fetchDictionaryEntry(word: string): Promise<WordDefinitionResult | null> {
+  const controller = new AbortController()
+  const timeoutId = setTimeout(() => controller.abort(), 4000)
 
   try {
-    const res = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word)}`)
+    const res = await fetch(
+      `https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word)}`,
+      { signal: controller.signal }
+    )
     if (!res.ok) {
       if (res.status === 404) return null
       throw new Error(`Dictionary lookup returned status ${res.status}`)
@@ -142,26 +140,84 @@ export async function lookupWord(rawWord: string): Promise<WordDefinitionResult 
       }
     }
 
-    const result: WordDefinitionResult = {
+    return {
       word: firstEntry.word || word,
       phonetic,
       audioUrl,
       meanings,
       source: 'dictionary-api',
     }
-
-    // Cache successful lookup (keep max 100 entries)
-    if (dictionaryCache.size > 100) {
-      const firstKey = dictionaryCache.keys().next().value
-      if (firstKey) dictionaryCache.delete(firstKey)
-    }
-    dictionaryCache.set(word, result)
-
-    return result
   } catch (err) {
     console.warn(`Free Dictionary API error for "${word}":`, err)
     return null
+  } finally {
+    clearTimeout(timeoutId)
   }
+}
+
+/**
+ * Generates likely base/lemma candidates for inflected English words.
+ */
+function getLemmaCandidates(word: string): string[] {
+  const candidates: string[] = []
+  if (word.endsWith('ies') && word.length > 4) candidates.push(word.slice(0, -3) + 'y')
+  if (word.endsWith('ied') && word.length > 4) candidates.push(word.slice(0, -3) + 'y')
+  if (word.endsWith('ing') && word.length > 5) {
+    candidates.push(word.slice(0, -3))
+    candidates.push(word.slice(0, -3) + 'e')
+    if (word[word.length - 4] === word[word.length - 5]) {
+      candidates.push(word.slice(0, -4))
+    }
+  }
+  if (word.endsWith('ed') && word.length > 4) {
+    candidates.push(word.slice(0, -2))
+    candidates.push(word.slice(0, -1))
+    if (word[word.length - 3] === word[word.length - 4]) {
+      candidates.push(word.slice(0, -3))
+    }
+  }
+  if (word.endsWith('es') && word.length > 4) candidates.push(word.slice(0, -2))
+  if (word.endsWith('s') && word.length > 3 && !word.endsWith('ss')) candidates.push(word.slice(0, -1))
+  if (word.endsWith('ly') && word.length > 4) candidates.push(word.slice(0, -2))
+  return [...new Set(candidates)]
+}
+
+/**
+ * Looks up a single word using the Free Dictionary API with local caching and lemma fallback.
+ */
+export async function lookupWord(rawWord: string): Promise<WordDefinitionResult | null> {
+  const word = cleanWord(rawWord)
+  if (!word || word.includes(' ')) return null
+
+  // Check cache first
+  if (dictionaryCache.has(word)) {
+    return dictionaryCache.get(word)!
+  }
+
+  let result = await fetchDictionaryEntry(word)
+
+  // Fast lemma fallback for inflected words (e.g. "deferred" -> "defer")
+  if (!result) {
+    for (const candidate of getLemmaCandidates(word)) {
+      if (dictionaryCache.has(candidate)) {
+        result = dictionaryCache.get(candidate)!
+        break
+      }
+      result = await fetchDictionaryEntry(candidate)
+      if (result) break
+    }
+  }
+
+  if (!result) return null
+
+  // Cache successful lookup (keep max 100 entries)
+  if (dictionaryCache.size > 100) {
+    const firstKey = dictionaryCache.keys().next().value
+    if (firstKey) dictionaryCache.delete(firstKey)
+  }
+  dictionaryCache.set(word, result)
+
+  return result
 }
 
 export type InputClassification =
@@ -263,10 +319,16 @@ export async function queryWordHelper(
     }
   }
 
-  // 3. Contextual Sentence or Word-with-Context -> Local WebLLM
+  // 3. Contextual Sentence or Word-with-Context -> Local WebLLM (with fast dictionary fallback)
   const { checkWebGPUSupport, explainWithLocalLlm } = await import('./localLlmService.ts')
   const gpuCheck = await checkWebGPUSupport()
   if (!gpuCheck.supported) {
+    if (classification.kind === 'word-with-context') {
+      const fallbackDef = await lookupWord(classification.targetWord)
+      if (fallbackDef) {
+        return { type: 'word-definition', data: fallbackDef }
+      }
+    }
     return {
       type: 'webgpu-unavailable',
       message:
@@ -286,6 +348,12 @@ export async function queryWordHelper(
         type: 'out-of-scope',
         message:
           'I am BunKai’s reading dictionary assistant. I can only help you define words, explain phrases, or clarify sentences from your reading.',
+      }
+    }
+    if (classification.kind === 'word-with-context') {
+      const fallbackDef = await lookupWord(classification.targetWord)
+      if (fallbackDef) {
+        return { type: 'word-definition', data: fallbackDef }
       }
     }
     const msg = err instanceof Error ? err.message : 'An error occurred during local inference.'

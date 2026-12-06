@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState, useCallback } from 'react'
-import { motion } from 'motion/react'
+import type { Book, Rendition } from 'epubjs'
 import ePub from 'epubjs'
-import type { Rendition, Book } from 'epubjs'
+import { motion } from 'motion/react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTheme } from '../../context/ThemeContext'
-import { useSidebar } from '../Layout/SidebarContext'
-import { flattenToc, findChapterIndex } from '../../lib/tocUtils'
+import { findChapterIndex, flattenToc } from '../../lib/tocUtils'
 import type { EpubReadingMode } from '../../types'
+import { useSidebar } from '../Layout/SidebarContext'
 
 interface ReaderProps {
   data: ArrayBuffer | Blob
@@ -38,7 +38,7 @@ function getThemeCss(themeName: string, lh: number, isContinuous: boolean) {
       box-sizing: border-box !important;
     }
     body {
-      max-width: ${isContinuous ? '1020px' : '100%'} !important;
+      max-width: 100% !important;
       margin-left: auto !important;
       margin-right: auto !important;
     }
@@ -69,11 +69,11 @@ function applyThemeToDoc(doc: Document, themeName: string, lh: number, isContinu
   }
   styleEl.textContent = getThemeCss(themeName, lh, isContinuous)
 
-  // Remove any conflicting epubjs theme styles that might linger
-  ;['oled', 'dark', 'light'].forEach((t) => {
-    const stale = doc.getElementById(`epubjs-inserted-css-${t}`)
-    if (stale) stale.remove()
-  })
+    // Remove any conflicting epubjs theme styles that might linger
+    ;['oled', 'dark', 'light'].forEach((t) => {
+      const stale = doc.getElementById(`epubjs-inserted-css-${t}`)
+      if (stale) stale.remove()
+    })
 }
 
 export function Reader({
@@ -252,7 +252,7 @@ export function Reader({
             const manager = (renditionInstance as any).manager
             const actualScroller = manager?.container || viewerRef.current
             if (actualScroller) {
-              ;(externalScrollRef as any).current = actualScroller
+              ; (externalScrollRef as any).current = actualScroller
             }
           }
         }
@@ -271,13 +271,13 @@ export function Reader({
       if (renditionRef.current) {
         try {
           renditionRef.current.destroy()
-        } catch {}
+        } catch { }
         renditionRef.current = null
       }
       if (bookRef.current) {
         try {
           bookRef.current.destroy()
-        } catch {}
+        } catch { }
         bookRef.current = null
       }
     }
@@ -332,7 +332,7 @@ export function Reader({
     }
 
     registerNavigation(handleEpubNavigation)
-    return () => registerNavigation(() => {})
+    return () => registerNavigation(() => { })
   }, [rendition, registerNavigation, setCurrentHref, updateAllRenditionThemes])
 
   // 3. Dynamic Setting Updates: Theme changes in-place deterministically
@@ -437,17 +437,13 @@ export function Reader({
       >
         <div
           ref={viewerRef}
-          className={`h-full mx-auto min-h-[70vh] transition-all duration-200 ${
-            activeReadingMode === 'continuous'
-              ? 'w-[92%] md:w-[88%] max-w-[1400px]'
-              : 'w-full max-w-4xl'
-          }`}
+          className="h-full w-full min-h-[70vh] transition-all duration-200"
         />
       </div>
 
       {activeReadingMode === 'paginated' && isRenderReady && (
         <div
-          className={`py-2 px-6 flex justify-between items-center max-w-4xl mx-auto w-full border-t z-20 backdrop-blur-md transition-colors ${
+          className={`py-2 px-6 flex justify-between items-center w-full border-t z-20 backdrop-blur-md transition-colors ${
             isLight ? 'border-gray-200 bg-white/70' : 'border-white/10 bg-black/60'
           }`}
         >

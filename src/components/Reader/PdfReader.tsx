@@ -267,27 +267,15 @@ export function PdfReader({
     return () => registerNavigation(() => {})
   }, [jumpToPage, registerNavigation])
 
-  // 7. Zoom Controls (strictly 5% increments)
-  const handleZoomIn = () =>
-    setScale((s) => {
-      const currentPct = Math.round(s * 100)
-      const nextPct = Math.min(300, Math.floor(currentPct / 5) * 5 + 5)
-      return Number((nextPct / 100).toFixed(2))
-    })
-
-  const handleZoomOut = () =>
-    setScale((s) => {
-      const currentPct = Math.round(s * 100)
-      const nextPct = Math.max(50, Math.ceil(currentPct / 5) * 5 - 5)
-      return Number((nextPct / 100).toFixed(2))
-    })
+  // 7. Zoom Controls (±5% per step)
+  const handleZoomIn = () => setScale((s) => Math.min(3.0, Number((s + 0.05).toFixed(2))))
+  const handleZoomOut = () => setScale((s) => Math.max(0.5, Number((s - 0.05).toFixed(2))))
 
   const handleFitToWidth = () => {
     if (!containerRef.current || !basePageDims.width) return
     const containerWidth = containerRef.current.clientWidth - 48
-    const rawPct = (containerWidth / basePageDims.width) * 100
-    const snappedPct = Math.max(50, Math.min(300, Math.round(rawPct / 5) * 5))
-    setScale(Number((snappedPct / 100).toFixed(2)))
+    const newScale = Math.max(0.5, Math.min(3.0, containerWidth / basePageDims.width))
+    setScale(Number(newScale.toFixed(2)))
   }
 
   // Keyboard navigation for PDF
@@ -394,7 +382,7 @@ export function PdfReader({
 
       {/* Floating Bottom PDF Navigation HUD */}
       <div
-        className={`py-2 px-3 sm:px-6 flex justify-between items-center gap-2 max-w-2xl mx-auto w-full border-t z-20 backdrop-blur-md rounded-t-xl transition-colors ${
+        className={`py-2 px-3 sm:px-6 flex justify-between md:justify-around gap-2 items-center w-full border-t z-20 backdrop-blur-md transition-colors ${
           isOled
             ? 'border-white/10 bg-black/90 text-white shadow-2xl'
             : isLight

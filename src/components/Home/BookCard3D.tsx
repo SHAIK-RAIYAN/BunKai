@@ -128,10 +128,9 @@ export function BookCard3D({
         {/* Spine detail */}
         <div
           aria-hidden="true"
-          className="absolute bottom-0 left-0 top-0 w-[3px]"
+          className="absolute bottom-0 left-0 top-0 w-0.75 h-full"
           style={{
-            background:
-              'linear-gradient(180deg, transparent, var(--text-muted), transparent)',
+            background: 'var(--text-muted)',
             opacity: 0.45,
           }}
         />

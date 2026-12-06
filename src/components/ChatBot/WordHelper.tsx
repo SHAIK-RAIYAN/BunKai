@@ -75,10 +75,13 @@ export function WordHelper({ autoScroll }: WordHelperProps = {}) {
   const isOled = currentTheme === 'oled'
   const isLight = currentTheme === 'light'
 
-  // Focus management: focus input on open, return to launcher on close
+  // Focus management + pre-warm cached WebLLM engine when panel opens
   useEffect(() => {
     if (isOpen) {
       setTimeout(() => inputRef.current?.focus(), 80)
+      import('../../services/localLlmService.ts')
+        .then((m) => m.prewarmLocalLlm())
+        .catch(() => {})
     } else {
       launcherRef.current?.focus()
       // Stop any active audio when closed
@@ -278,7 +281,7 @@ export function WordHelper({ autoScroll }: WordHelperProps = {}) {
       {/* Floating Bottom Toolbar: Auto-Scroll Pill and Word Helper Launcher Side by Side */}
       <div
         className={`fixed right-4 sm:right-6 z-40 select-none flex items-center gap-2 ${
-          autoScroll ? 'bottom-20' : 'bottom-6'
+          autoScroll ? 'bottom-20 sm:bottom-16' : 'bottom-6'
         }`}
       >
         {autoScroll && (
@@ -379,21 +382,7 @@ export function WordHelper({ autoScroll }: WordHelperProps = {}) {
                   autoScroll.isPlaying ? 'Pause auto-scroll' : 'Start auto-scroll'
                 }
               >
-                {/* Active Pulse indicator */}
-                <span className="relative flex h-2 w-2">
-                  {autoScroll.isPlaying && (
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                  )}
-                  <span
-                    className={`relative inline-flex rounded-full h-2 w-2 ${
-                      autoScroll.isPlaying
-                        ? 'bg-emerald-500'
-                        : isLight
-                          ? 'bg-zinc-400'
-                          : 'bg-zinc-500'
-                    }`}
-                  />
-                </span>
+                
 
                 {/* Subtle Play / Pause icon */}
                 {autoScroll.isPlaying ? (
@@ -479,7 +468,7 @@ export function WordHelper({ autoScroll }: WordHelperProps = {}) {
             exit={{ opacity: 0, y: 12, scale: 0.98 }}
             transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
             className={`fixed sm:right-6 bottom-0 right-0 left-0 sm:left-auto w-full sm:w-[380px] h-[520px] max-h-[85vh] flex flex-col rounded-t-2xl sm:rounded-2xl border shadow-2xl backdrop-blur-xl overflow-hidden z-50 ${
-              autoScroll ? 'sm:bottom-32' : 'sm:bottom-20'
+              autoScroll ? 'sm:bottom-28' : 'sm:bottom-20'
             } ${isOled
               ? 'bg-black/95 border-white/15 text-zinc-100'
               : isLight
