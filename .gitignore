@@ -25,3 +25,4 @@ public/ort/
 *.sw?
 
 rag-plan/
+.rag-eval-cache/

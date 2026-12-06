@@ -11,7 +11,8 @@
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "lint": "eslint .",
     "preview": "vite preview",
-    "seo:indexnow": "node scripts/indexnow.mjs"
+    "seo:indexnow": "node scripts/indexnow.mjs",
+    "rag:eval": "node --experimental-strip-types scripts/rag-eval.mjs"
   },
   "dependencies": {
     "@huggingface/transformers": "4.3.2",
