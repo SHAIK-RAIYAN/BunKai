@@ -1,15 +1,21 @@
 import type { DocumentMetadata, ReadingProgress, StoredDocument } from '../types'
+import type { ChatMessageRecord } from '../rag/types.ts'
 import { get as idbGet, del as idbDel } from 'idb-keyval'
-import { computeDocumentFingerprint } from './fingerprint'
+import { computeDocumentFingerprint } from './fingerprint.ts'
+import { RAG_STORES, upgradeRagStores } from '../rag/db/migrations.ts'
 
 const DB_NAME = 'bunkai_storage'
-const DB_VERSION = 1
+const DB_VERSION = 2
 const STORE_DOCS = 'documents'
 const STORE_PROGRESS = 'progress'
 
 let dbPromise: Promise<IDBDatabase> | null = null
 
-function getDB(): Promise<IDBDatabase> {
+export function resetDBConnection(): void {
+  dbPromise = null
+}
+
+export function getDB(): Promise<IDBDatabase> {
   if (dbPromise) return dbPromise
 
   dbPromise = new Promise<IDBDatabase>((resolve, reject) => {
@@ -30,10 +36,23 @@ function getDB(): Promise<IDBDatabase> {
         const progStore = db.createObjectStore(STORE_PROGRESS, { keyPath: 'documentId' })
         progStore.createIndex('lastUpdated', 'lastUpdated', { unique: false })
       }
+
+      // 3. RAG v2 stores (additive & idempotent)
+      upgradeRagStores(db, event.oldVersion)
     }
 
-    request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error)
+    request.onsuccess = () => {
+      const db = request.result
+      db.onversionchange = () => {
+        db.close()
+        dbPromise = null
+      }
+      resolve(db)
+    }
+    request.onerror = () => {
+      dbPromise = null
+      reject(request.error)
+    }
     request.onblocked = () => {
       console.warn('BunKai IndexedDB upgrade blocked by open tabs.')
     }
@@ -128,15 +147,99 @@ export async function updateDocumentMetadata(id: string, updates: Partial<Docume
   })
 }
 
+function deleteByIndex(index: IDBIndex, key: IDBValidKey): void {
+  const req = index.openCursor(IDBKeyRange.only(key))
+  req.onsuccess = () => {
+    const cursor = req.result
+    if (cursor) {
+      cursor.delete()
+      cursor.continue()
+    }
+  }
+}
+
 /**
- * Deletes a document and its associated reading progress.
+ * Deletes a document, its associated reading progress, and all RAG/chat records in one transaction.
  */
 export async function deleteDocumentRecord(id: string): Promise<void> {
   const db = await getDB()
   return new Promise((resolve, reject) => {
-    const tx = db.transaction([STORE_DOCS, STORE_PROGRESS], 'readwrite')
+    const storeNames = [
+      STORE_DOCS,
+      STORE_PROGRESS,
+      RAG_STORES.DOCS,
+      RAG_STORES.PARENTS,
+      RAG_STORES.CHUNKS,
+      RAG_STORES.VECTORS,
+      RAG_STORES.SUMMARIES,
+      RAG_STORES.THREADS,
+      RAG_STORES.MESSAGES,
+    ].filter((name) => db.objectStoreNames.contains(name))
+
+    const tx = db.transaction(storeNames, 'readwrite')
     tx.objectStore(STORE_DOCS).delete(id)
     tx.objectStore(STORE_PROGRESS).delete(id)
+
+    if (db.objectStoreNames.contains(RAG_STORES.DOCS)) {
+      tx.objectStore(RAG_STORES.DOCS).delete(id)
+    }
+    if (db.objectStoreNames.contains(RAG_STORES.PARENTS)) {
+      deleteByIndex(tx.objectStore(RAG_STORES.PARENTS).index('documentId'), id)
+    }
+    if (db.objectStoreNames.contains(RAG_STORES.CHUNKS)) {
+      deleteByIndex(tx.objectStore(RAG_STORES.CHUNKS).index('documentId'), id)
+    }
+    if (db.objectStoreNames.contains(RAG_STORES.VECTORS)) {
+      deleteByIndex(tx.objectStore(RAG_STORES.VECTORS).index('documentId'), id)
+    }
+    if (db.objectStoreNames.contains(RAG_STORES.SUMMARIES)) {
+      deleteByIndex(tx.objectStore(RAG_STORES.SUMMARIES).index('documentId'), id)
+    }
+
+    if (
+      db.objectStoreNames.contains(RAG_STORES.THREADS) &&
+      db.objectStoreNames.contains(RAG_STORES.MESSAGES)
+    ) {
+      const threadStore = tx.objectStore(RAG_STORES.THREADS)
+      const msgStore = tx.objectStore(RAG_STORES.MESSAGES)
+
+      // Delete per-book threads and their messages
+      const threadReq = threadStore.index('documentKey').openCursor(IDBKeyRange.only(id))
+      threadReq.onsuccess = () => {
+        const cursor = threadReq.result
+        if (cursor) {
+          const threadId = cursor.primaryKey
+          deleteByIndex(msgStore.index('threadId'), threadId)
+          cursor.delete()
+          cursor.continue()
+        }
+      }
+
+      // Drop documentId from library-scoped messages' scope.documentIds
+      const libReq = threadStore.index('documentKey').openCursor(IDBKeyRange.only('library'))
+      libReq.onsuccess = () => {
+        const cursor = libReq.result
+        if (cursor) {
+          const threadId = cursor.primaryKey
+          const msgCursorReq = msgStore.index('threadId').openCursor(IDBKeyRange.only(threadId))
+          msgCursorReq.onsuccess = () => {
+            const msgCursor = msgCursorReq.result
+            if (msgCursor) {
+              const msg = msgCursor.value as ChatMessageRecord
+              if (msg.scope?.kind === 'library' && msg.scope.documentIds.includes(id)) {
+                msg.scope = {
+                  kind: 'library',
+                  documentIds: msg.scope.documentIds.filter((docId) => docId !== id),
+                }
+                msgCursor.update(msg)
+              }
+              msgCursor.continue()
+            }
+          }
+          cursor.continue()
+        }
+      }
+    }
 
     tx.oncomplete = () => resolve()
     tx.onerror = () => reject(tx.error)

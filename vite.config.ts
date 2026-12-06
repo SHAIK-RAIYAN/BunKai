@@ -32,9 +32,27 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg}'],
-        globIgnores: ['**/webLlmWorker*.js', '**/webllm*.js'],
+        globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg}'],
+        globIgnores: [
+          '**/webLlmWorker*.js',
+          '**/webllm*.js',
+          '**/ort/**',
+          '**/rag-transformers*.js',
+          '**/rag-ocr*.js',
+        ],
         maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
+        runtimeCaching: [
+          {
+            urlPattern: /\/ort\/.*\.(?:wasm|mjs)$/,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'bunkai-ort',
+              expiration: {
+                maxEntries: 4,
+              },
+            },
+          },
+        ],
       },
     }),
   ],
@@ -45,6 +63,12 @@ export default defineConfig({
         manualChunks(id) {
           if (id.includes('@mlc-ai/web-llm')) {
             return 'webllm-engine'
+          }
+          if (id.includes('@huggingface/transformers') || id.includes('onnxruntime-web')) {
+            return 'rag-transformers'
+          }
+          if (id.includes('minisearch') || id.includes('comlink')) {
+            return 'rag-vendor'
           }
           if (id.includes('pdfjs-dist')) {
             return 'pdf-engine'
