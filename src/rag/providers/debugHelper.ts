@@ -2,6 +2,7 @@
  * Dev-only (?ragdebug=1) provider test hook for Phase 4 verification.
  */
 
+import { runAskQuestion } from '../generation/answerService.ts'
 import { getProviderDefinition } from './catalog.ts'
 import { getAdapter } from './registry.ts'
 import type { TestResult } from './types.ts'
@@ -28,6 +29,25 @@ export function registerProviderDebugHook(): void {
         apiKey,
         new AbortController().signal,
       )
+    },
+    ask: async (documentId: string, question: string) => {
+      let streamed = ''
+      const msg = await runAskQuestion({
+        question,
+        threadId: null,
+        documentKey: documentId,
+        scope: { kind: 'book', documentId },
+        style: 'concise',
+        spoilerGuard: false,
+        dispatch: (action) => {
+          if (action.type === 'STREAM_DELTA') {
+            streamed += action.text
+          }
+        },
+      })
+      console.log('[BunKai Ask Debug] Answer:', msg.content || streamed)
+      console.log('[BunKai Ask Debug] Citations:', msg.citations)
+      return msg
     },
   }
 }
