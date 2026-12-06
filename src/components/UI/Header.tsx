@@ -37,7 +37,7 @@ export function Header({
       }}
     >
       {/* Left: Sidebar Toggle & Back Action */}
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1 sm:gap-2 shrink-0">
         {showBackButton && (
           <button
             onClick={onToggleSidebar}
@@ -89,15 +89,20 @@ export function Header({
       </div>
 
       {/* Center: Title / Logo */}
-      <div className="flex items-center justify-center max-w-md mx-auto truncate px-2">
+      <div className="flex-1 min-w-0 max-w-md mx-auto flex items-center justify-center px-2">
         {title ? (
-          <div className="flex items-center gap-2 truncate">
+          <div className="flex items-center gap-2 min-w-0 max-w-full">
             {format && (
-              <span className="text-[10px] font-mono font-bold uppercase px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/10 opacity-70">
+              <span className="shrink-0 text-[10px] font-mono font-bold uppercase px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/10 opacity-70">
                 {format}
               </span>
             )}
-            <h1 className="text-xs font-medium truncate opacity-90">{title}</h1>
+            <h1
+              className="text-xs font-medium truncate whitespace-nowrap min-w-0 opacity-90"
+              title={title}
+            >
+              {title}
+            </h1>
           </div>
         ) : (
           <div
@@ -112,7 +117,7 @@ export function Header({
       </div>
 
       {/* Right: Immersive Mode & Settings Toggle */}
-      <div className="flex items-center gap-1">
+      <div className="flex items-center gap-1 shrink-0">
         {showBackButton && onToggleImmersive && (
           <button
             onClick={onToggleImmersive}

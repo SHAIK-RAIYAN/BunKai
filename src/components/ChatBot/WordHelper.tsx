@@ -276,7 +276,11 @@ export function WordHelper({ autoScroll }: WordHelperProps = {}) {
   return (
     <>
       {/* Floating Bottom Toolbar: Auto-Scroll Pill and Word Helper Launcher Side by Side */}
-      <div className="fixed bottom-6 right-6 z-40 select-none flex items-center gap-2">
+      <div
+        className={`fixed right-4 sm:right-6 z-40 select-none flex items-center gap-2 ${
+          autoScroll ? 'bottom-20' : 'bottom-6'
+        }`}
+      >
         {autoScroll && (
           <div ref={speedHudRef} className="relative">
             {/* Speed Configuration Popover */}
@@ -474,7 +478,9 @@ export function WordHelper({ autoScroll }: WordHelperProps = {}) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 12, scale: 0.98 }}
             transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
-            className={`fixed sm:bottom-20 sm:right-6 bottom-0 right-0 left-0 sm:left-auto w-full sm:w-[380px] h-[520px] max-h-[85vh] flex flex-col rounded-t-2xl sm:rounded-2xl border shadow-2xl backdrop-blur-xl overflow-hidden z-50 ${isOled
+            className={`fixed sm:right-6 bottom-0 right-0 left-0 sm:left-auto w-full sm:w-[380px] h-[520px] max-h-[85vh] flex flex-col rounded-t-2xl sm:rounded-2xl border shadow-2xl backdrop-blur-xl overflow-hidden z-50 ${
+              autoScroll ? 'sm:bottom-32' : 'sm:bottom-20'
+            } ${isOled
               ? 'bg-black/95 border-white/15 text-zinc-100'
               : isLight
                 ? 'bg-white/95 border-zinc-200 text-zinc-900'

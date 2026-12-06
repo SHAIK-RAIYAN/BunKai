@@ -9,12 +9,24 @@ import { LibraryView } from './components/Views/LibraryView'
 import { ReaderWorkspace } from './components/Reader/ReaderWorkspace'
 import { WordHelper } from './components/ChatBot/WordHelper'
 import { usePersistence } from './hooks/usePersistence'
+import { updateDocumentMetadata } from './lib/db'
 import type { DocumentMetadata, ReadingProgress, StoredDocument } from './types'
 
 type ViewMode = 'home' | 'library' | 'reader'
 
+function normalizePath(pathname: string): string {
+  const trimmed = pathname.replace(/\/+$/, '')
+  return trimmed === '' ? '/' : trimmed
+}
+
+function getViewFromPath(pathname: string): ViewMode {
+  return normalizePath(pathname) === '/library' ? 'library' : 'home'
+}
+
 function AppContent() {
-  const [currentView, setCurrentView] = useState<ViewMode>('home')
+  const [currentView, setCurrentView] = useState<ViewMode>(() =>
+    typeof window !== 'undefined' ? getViewFromPath(window.location.pathname) : 'home',
+  )
   const [activeDocument, setActiveDocument] = useState<StoredDocument | null>(null)
   const [initialProgress, setInitialProgress] = useState<ReadingProgress | null>(null)
 
@@ -39,6 +51,20 @@ function AppContent() {
     }
   }, [currentView])
 
+  // Sync view with browser back/forward navigation
+  useEffect(() => {
+    const handlePopState = () => {
+      const nextView = getViewFromPath(window.location.pathname)
+      setActiveDocument(null)
+      setInitialProgress(null)
+      setToc([])
+      setCurrentView(nextView)
+    }
+
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [setToc])
+
   // Open document by ID
   const handleOpenDocument = useCallback(
     async (documentId: string) => {
@@ -49,8 +75,16 @@ function AppContent() {
           return
         }
 
+        const now = Date.now()
+        updateDocumentMetadata(documentId, { lastOpenedAt: now }).catch((err) => {
+          console.warn('Failed to update lastOpenedAt:', err)
+        })
+
         const progress = await getReadingProgress(documentId)
-        setActiveDocument(doc)
+        setActiveDocument({
+          ...doc,
+          metadata: { ...doc.metadata, lastOpenedAt: now },
+        })
         setInitialProgress(progress)
         setToc([])
         setCurrentView('reader')
@@ -91,11 +125,22 @@ function AppContent() {
     [importDocument, addToast, handleOpenDocument],
   )
 
+  // Open Library (updates URL to /library)
+  const handleOpenLibrary = useCallback(() => {
+    if (normalizePath(window.location.pathname) !== '/library') {
+      window.history.pushState({ view: 'library' }, '', '/library')
+    }
+    setCurrentView('library')
+  }, [])
+
   // Back to Library
   const handleBackToLibrary = useCallback(() => {
     setActiveDocument(null)
     setInitialProgress(null)
     setToc([])
+    if (normalizePath(window.location.pathname) !== '/library') {
+      window.history.pushState({ view: 'library' }, '', '/library')
+    }
     setCurrentView('library')
   }, [setToc])
 
@@ -104,6 +149,9 @@ function AppContent() {
     setActiveDocument(null)
     setInitialProgress(null)
     setToc([])
+    if (normalizePath(window.location.pathname) !== '/') {
+      window.history.pushState({ view: 'home' }, '', '/')
+    }
     setCurrentView('home')
   }, [setToc])
 
@@ -124,7 +172,7 @@ function AppContent() {
     <>
       {currentView === 'home' ? (
         <HomePage
-          onOpenLibrary={() => setCurrentView('library')}
+          onOpenLibrary={handleOpenLibrary}
           onImportDocument={handleDirectImport}
         />
       ) : (

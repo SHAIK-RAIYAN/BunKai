@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useMemo, useCallback } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
+import { Trash2, X } from 'lucide-react'
 import type { DocumentMetadata, ReadingProgress } from '../../types'
 import { usePersistence } from '../../hooks/usePersistence'
 import { useToast } from '../../context/ToastContext'
@@ -24,6 +25,11 @@ export function LibraryView({ onOpenDocument, onDocumentImported }: LibraryViewP
   const [isDragging, setIsDragging] = useState(false)
   const [isImporting, setIsImporting] = useState(false)
   const [celebratingDocId, setCelebratingDocId] = useState<string | null>(null)
+  const [documentPendingDelete, setDocumentPendingDelete] = useState<{
+    id: string
+    title: string
+  } | null>(null)
+  const [isDeleting, setIsDeleting] = useState(false)
 
   const fileInputRef = useRef<HTMLInputElement>(null)
   const {
@@ -37,6 +43,7 @@ export function LibraryView({ onOpenDocument, onDocumentImported }: LibraryViewP
   const { addToast } = useToast()
   const { currentTheme } = useTheme()
   const isLight = currentTheme === 'light'
+  const isOled = currentTheme === 'oled'
 
   // Fetch all documents and progress on mount
   const refreshLibrary = useCallback(async () => {
@@ -121,33 +128,60 @@ export function LibraryView({ onOpenDocument, onDocumentImported }: LibraryViewP
     }
   }
 
-  const handleDelete = async (e: React.MouseEvent, id: string, title: string) => {
+  const requestDelete = (e: React.MouseEvent, id: string, title: string) => {
     e.stopPropagation()
-    addToast(`Delete "${title}" from your library?`, 'info', {
-      actionLabel: 'Delete',
-      onAction: async () => {
-        try {
-          await deleteDocument(id)
-          await refreshLibrary()
-          addToast(`"${title}" deleted.`, 'success')
-        } catch {
-          addToast('Could not delete document', 'error')
-        }
-      },
-    })
+    setDocumentPendingDelete({ id, title })
   }
 
-  // Filtered documents
+  const cancelDelete = () => {
+    if (isDeleting) return
+    setDocumentPendingDelete(null)
+  }
+
+  const confirmDelete = async () => {
+    if (!documentPendingDelete) return
+    setIsDeleting(true)
+    try {
+      await deleteDocument(documentPendingDelete.id)
+      await refreshLibrary()
+      addToast(`"${documentPendingDelete.title}" deleted from library.`, 'success')
+    } catch (err) {
+      console.error('Delete error:', err)
+      addToast('Could not delete document from storage.', 'error')
+    } finally {
+      setIsDeleting(false)
+      setDocumentPendingDelete(null)
+    }
+  }
+
+  // Close delete confirmation on Escape key
+  useEffect(() => {
+    if (!documentPendingDelete) return
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setDocumentPendingDelete(null)
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [documentPendingDelete])
+
+  // Filtered and sorted documents (most recently read / opened on top)
   const filteredDocuments = useMemo(() => {
-    return documents.filter((doc) => {
-      const matchesFormat = filterFormat === 'all' || doc.format === filterFormat
-      const matchesQuery =
-        searchQuery.trim() === '' ||
-        doc.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        doc.author.toLowerCase().includes(searchQuery.toLowerCase())
-      return matchesFormat && matchesQuery
-    })
-  }, [documents, filterFormat, searchQuery])
+    const getLastReadTimestamp = (doc: DocumentMetadata) =>
+      Math.max(doc.lastOpenedAt || 0, progressMap[doc.id]?.lastUpdated || 0)
+
+    return documents
+      .filter((doc) => {
+        const matchesFormat = filterFormat === 'all' || doc.format === filterFormat
+        const matchesQuery =
+          searchQuery.trim() === '' ||
+          doc.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          doc.author.toLowerCase().includes(searchQuery.toLowerCase())
+        return matchesFormat && matchesQuery
+      })
+      .sort((a, b) => getLastReadTimestamp(b) - getLastReadTimestamp(a))
+  }, [documents, filterFormat, searchQuery, progressMap])
 
   // Drag and drop handlers
   const handleDragOver = (e: React.DragEvent) => {
@@ -351,12 +385,12 @@ export function LibraryView({ onOpenDocument, onDocumentImported }: LibraryViewP
                       </div>
 
                       <button
-                        onClick={(e) => handleDelete(e, doc.id, doc.title)}
-                        className="opacity-0 group-hover:opacity-60 hover:!opacity-100 p-1 rounded hover:bg-red-500/10 text-red-500 transition-all text-xs"
-                        title="Remove from library"
-                        aria-label="Delete document"
+                        onClick={(e) => requestDelete(e, doc.id, doc.title)}
+                        className="p-1.5 rounded-lg opacity-40 hover:opacity-100 group-hover:opacity-80 hover:!opacity-100 hover:bg-red-500/10 text-zinc-400 hover:text-red-500 transition-all"
+                        title={`Delete "${doc.title}" from library`}
+                        aria-label={`Delete ${doc.title}`}
                       >
-                        Delete
+                        <Trash2 size={13} />
                       </button>
                     </div>
 
@@ -379,13 +413,14 @@ export function LibraryView({ onOpenDocument, onDocumentImported }: LibraryViewP
 
                       <div className="flex-1 min-w-0">
                         <h3
-                          className="text-sm font-semibold line-clamp-2 leading-snug mb-1"
+                          className="text-sm font-semibold truncate leading-snug mb-1"
                           style={{ color: 'var(--text-primary)' }}
+                          title={doc.title}
                         >
                           {doc.title}
                         </h3>
 
-                        <p className="text-xs opacity-60 truncate">
+                        <p className="text-xs opacity-60 truncate" title={doc.author || 'Unknown Author'}>
                           {doc.author || 'Unknown Author'}
                         </p>
                       </div>
@@ -396,7 +431,7 @@ export function LibraryView({ onOpenDocument, onDocumentImported }: LibraryViewP
                   <div className="mt-2 pt-3 border-t border-black/5 dark:border-white/5 flex flex-col gap-1.5">
                     <div className="flex items-center justify-between text-[11px] opacity-60 font-mono tabular-nums">
                       <div className="flex items-center gap-1.5 truncate">
-                        <span>{formatTimeAgo(doc.lastOpenedAt)}</span>
+                        <span>{formatTimeAgo(Math.max(doc.lastOpenedAt || 0, prog?.lastUpdated || 0))}</span>
                         <span>•</span>
                         <span>{readingTime}</span>
                       </div>
@@ -441,6 +476,103 @@ export function LibraryView({ onOpenDocument, onDocumentImported }: LibraryViewP
               <p className="text-xs text-white/70">Accepts .epub and .pdf documents</p>
             </div>
           </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Delete Book Confirmation Dialog */}
+      <AnimatePresence>
+        {documentPendingDelete && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            {/* Backdrop */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={cancelDelete}
+              className="fixed inset-0 bg-black/60 backdrop-blur-sm"
+            />
+
+            {/* Dialog Container */}
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="delete-dialog-title"
+              initial={{ opacity: 0, scale: 0.95, y: 8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 8 }}
+              transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
+              className={`relative z-10 max-w-md w-full p-6 rounded-2xl border shadow-2xl overflow-hidden ${
+                isOled
+                  ? 'bg-black border-white/15 text-white shadow-[0_25px_50px_rgba(0,0,0,0.95)]'
+                  : isLight
+                    ? 'bg-white border-zinc-200 text-zinc-900 shadow-xl'
+                    : 'bg-zinc-950 border-zinc-800 text-zinc-100 shadow-2xl'
+              }`}
+            >
+              {/* Header Icon + Close */}
+              <div className="flex items-start justify-between mb-4">
+                <div className="h-10 w-10 rounded-full bg-red-500/10 text-red-500 flex items-center justify-center">
+                  <Trash2 size={18} />
+                </div>
+                <button
+                  onClick={cancelDelete}
+                  className="p-1.5 rounded-lg opacity-50 hover:opacity-100 hover:bg-black/5 dark:hover:bg-white/5 transition-opacity"
+                  aria-label="Cancel deletion"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              {/* Title & Description */}
+              <h3
+                id="delete-dialog-title"
+                className="text-base font-semibold tracking-tight text-[var(--text-primary)] mb-2"
+              >
+                Delete book from library?
+              </h3>
+              <p className="text-xs leading-relaxed text-[var(--text-muted)] mb-6">
+                Are you sure you want to remove{' '}
+                <span className="font-semibold text-[var(--text-primary)] break-words">
+                  "{documentPendingDelete.title}"
+                </span>{' '}
+                from your library? This will permanently delete the file, your reading progress, and all notes from this browser. This cannot be undone.
+              </p>
+
+              {/* Action Buttons */}
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={cancelDelete}
+                  disabled={isDeleting}
+                  className={`flex-1 px-4 py-2.5 rounded-xl border text-xs font-medium transition-colors ${
+                    isLight
+                      ? 'border-zinc-200 hover:bg-zinc-100 text-zinc-800'
+                      : 'border-white/10 hover:bg-white/5 text-zinc-200'
+                  }`}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={confirmDelete}
+                  disabled={isDeleting}
+                  className="flex-1 px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 active:scale-[0.98] text-white text-xs font-medium transition-all shadow-sm flex items-center justify-center gap-2 disabled:opacity-50"
+                >
+                  {isDeleting ? (
+                    <>
+                      <span className="h-3 w-3 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                      <span>Deleting...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Trash2 size={14} />
+                      <span>Delete Book</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </motion.div>
+          </div>
         )}
       </AnimatePresence>
     </div>
