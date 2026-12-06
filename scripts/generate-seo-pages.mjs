@@ -920,6 +920,15 @@ async function generate() {
     fs.rmSync(ssrDir, { recursive: true, force: true })
   }
 
+  // Generate /library SPA shell (noindex) so direct navigation & refresh return HTTP 200 on Vercel
+  const libraryDir = path.join(DIST_DIR, 'library')
+  fs.mkdirSync(libraryDir, { recursive: true })
+  const libraryHtml = templateHtml
+    .replace(/<title>.*?<\/title>/s, '<title>Library — BunKai</title>')
+    .replace('<meta name="robots" content="index, follow" />', '<meta name="robots" content="noindex, follow" />')
+  fs.writeFileSync(path.join(libraryDir, 'index.html'), libraryHtml, 'utf8')
+  console.log(`✓ Generated: dist/library/index.html (SPA library shell, noindex)`)
+
   // Generate sitemap.xml and robots.txt in both public and dist directories
   const sitemapXml = generateSitemap()
   fs.writeFileSync(path.join(PUBLIC_DIR, 'sitemap.xml'), sitemapXml, 'utf8')
