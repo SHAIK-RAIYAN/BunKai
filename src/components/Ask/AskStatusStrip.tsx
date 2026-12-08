@@ -18,6 +18,7 @@ interface AskStatusStripProps {
   onResume: () => void
   onCancel: () => void
   onRebuild: () => void
+  onEnableOcr?: () => void
 }
 
 const STAGE_LABEL: Record<string, string> = {
@@ -40,6 +41,7 @@ export function AskStatusStrip({
   onResume,
   onCancel,
   onRebuild,
+  onEnableOcr,
 }: AskStatusStripProps) {
   const { currentTheme } = useTheme()
   const s = getAskSurfaceClasses(currentTheme)
@@ -139,18 +141,29 @@ export function AskStatusStrip({
               </span>
             </span>
 
-            <button
-              type="button"
-              onClick={onToggleSpoiler}
-              aria-pressed={spoilerGuard}
-              title="Only use passages up to your current reading position"
-              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium transition-colors shrink-0 ${
-                spoilerGuard ? s.pillSelected : s.pillIdle
-              }`}
-            >
-              {spoilerGuard ? <EyeOff size={11} /> : <Eye size={11} />}
-              <span>{spoilerGuard ? 'Spoilers off' : 'Spoilers on'}</span>
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {doc && doc.scannedPages.length > 0 && doc.ocrPages.length === 0 && onEnableOcr && (
+                <button
+                  type="button"
+                  onClick={onEnableOcr}
+                  className={`h-6 px-2 text-[10px] font-medium rounded-lg ${s.primaryBtn}`}
+                >
+                  Enable OCR
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onToggleSpoiler}
+                aria-pressed={spoilerGuard}
+                title="Only use passages up to your current reading position"
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium transition-colors shrink-0 ${
+                  spoilerGuard ? s.pillSelected : s.pillIdle
+                }`}
+              >
+                {spoilerGuard ? <EyeOff size={11} /> : <Eye size={11} />}
+                <span>{spoilerGuard ? 'Spoilers off' : 'Spoilers on'}</span>
+              </button>
+            </div>
           </>
         )}
 

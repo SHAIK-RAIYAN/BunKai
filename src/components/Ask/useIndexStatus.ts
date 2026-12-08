@@ -101,6 +101,12 @@ export function useIndexStatus(documentId: string | null) {
     await refresh()
   }, [documentId, refresh])
 
+  const enableOcr = useCallback(async () => {
+    if (!documentId) return
+    await ingestController.runOcr(documentId)
+    await refresh()
+  }, [documentId, refresh])
+
   const effectiveStatus = snapshot?.status ?? doc?.status ?? 'none'
   const isPreparing =
     effectiveStatus === 'extracting' ||
@@ -126,6 +132,7 @@ export function useIndexStatus(documentId: string | null) {
     resume,
     cancel,
     rebuild,
+    enableOcr,
     refresh,
   }
 }

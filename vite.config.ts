@@ -67,6 +67,9 @@ export default defineConfig({
           if (id.includes('@huggingface/transformers') || id.includes('onnxruntime-web')) {
             return 'rag-transformers'
           }
+          if (id.includes('tesseract.js')) {
+            return 'rag-ocr'
+          }
           if (id.includes('minisearch') || id.includes('comlink')) {
             return 'rag-vendor'
           }

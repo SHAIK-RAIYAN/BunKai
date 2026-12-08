@@ -1,6 +1,10 @@
 import { Lock, Trash2, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTheme } from '../../context/ThemeContext'
+import {
+  OCR_LANGUAGES,
+  fetchLanguageSizeBytes,
+} from '../../rag/ocr/ocrService'
 import { countChats, deleteAllChats } from '../../rag/chat/chatStore'
 import { clearRagData, getAllRagDocs } from '../../rag/db/ragDb'
 import { ingestController } from '../../rag/ingest/ingestController'
@@ -46,6 +50,7 @@ export function AiSettingsSheet({
   const [settings, setSettings] = useState<AiSettingsV1>(() => loadAiSettings())
   const [passphrase, setPassphrase] = useState('')
   const [unlockMsg, setUnlockMsg] = useState<string | null>(null)
+  const [langSizes, setLangSizes] = useState<Record<string, number | null>>({})
   const [docs, setDocs] = useState<RagDocRecord[]>([])
   const [chatCounts, setChatCounts] = useState<{ threads: number; messages: number }>({
     threads: 0,
@@ -381,6 +386,65 @@ export function AiSettingsSheet({
                 onChange={(e) => patchSettings({ autoPrepare: e.target.checked })}
               />
             </label>
+
+            <div className={`rounded-xl border p-3 space-y-2.5 ${s.card}`}>
+              <label className="flex items-center justify-between">
+                <div>
+                  <div className="font-medium">Scanned PDF OCR (opt-in)</div>
+                  <div className="text-[10px] opacity-60">
+                    Downloads language data (~3 MB per language) on first use.
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={settings.ocr.enabled}
+                  onChange={(e) =>
+                    patchSettings({
+                      ocr: { ...settings.ocr, enabled: e.target.checked },
+                    })
+                  }
+                />
+              </label>
+
+              <div className="flex flex-wrap gap-1.5">
+                {OCR_LANGUAGES.map((lang) => {
+                  const selected = settings.ocr.languages.includes(lang.code)
+                  const size = langSizes[lang.code]
+                  return (
+                    <button
+                      key={lang.code}
+                      type="button"
+                      onClick={() => {
+                        const next = selected
+                          ? settings.ocr.languages.filter((l) => l !== lang.code)
+                          : [...settings.ocr.languages, lang.code]
+                        patchSettings({
+                          ocr: {
+                            ...settings.ocr,
+                            languages: next.length > 0 ? next : ['eng'],
+                          },
+                        })
+                        if (!selected && langSizes[lang.code] === undefined) {
+                          void fetchLanguageSizeBytes(lang.code).then((bytes) =>
+                            setLangSizes((prev) => ({ ...prev, [lang.code]: bytes })),
+                          )
+                        }
+                      }}
+                      className={`px-2 py-1 rounded-lg text-[10px] font-medium ${
+                        selected ? s.pillSelected : s.pillIdle
+                      }`}
+                    >
+                      {lang.label}
+                      {size ? ` (${(size / (1024 * 1024)).toFixed(1)} MB)` : ''}
+                    </button>
+                  )
+                })}
+              </div>
+              <p className="text-[10px] opacity-55 leading-snug">
+                Handwriting, low-resolution scans (&lt;150 DPI), and complex tables/math are
+                poorly recognized.
+              </p>
+            </div>
           </div>
         )}
 

@@ -45,6 +45,7 @@ export interface AskContextValue {
     resume: () => Promise<void>
     cancel: () => Promise<void>
     rebuild: () => Promise<void>
+    enableOcr: () => Promise<void>
     refresh: () => Promise<void>
   }
   askQuestion: (question: string) => Promise<void>

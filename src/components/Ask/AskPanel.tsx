@@ -191,6 +191,7 @@ export function AskPanel({ isImmersive = false }: AskPanelProps) {
           onResume={() => void indexStatus.resume()}
           onCancel={() => void indexStatus.cancel()}
           onRebuild={() => void indexStatus.rebuild()}
+          onEnableOcr={() => void indexStatus.enableOcr()}
         />
       )}
 

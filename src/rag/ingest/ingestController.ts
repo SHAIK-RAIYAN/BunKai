@@ -367,6 +367,81 @@ class IngestController {
     return getRagDoc(documentId)
   }
 
+  async runOcr(documentId: string): Promise<{ ocrPages: number[]; droppedParagraphs: number }> {
+    if (this.activeJobs.has(documentId)) {
+      return { ocrPages: [], droppedParagraphs: 0 }
+    }
+    const [stored, doc] = await Promise.all([
+      getDocumentRecord(documentId),
+      getRagDoc(documentId),
+    ])
+    if (!stored?.fileBlob || !doc || doc.scannedPages.length === 0) {
+      return { ocrPages: [], droppedParagraphs: 0 }
+    }
+
+    const abort = new AbortController()
+    this.activeJobs.set(documentId, abort)
+    const settings = loadAiSettings()
+    const total = doc.scannedPages.length
+
+    this.updateSnapshot(documentId, {
+      status: 'extracting',
+      stage: 'extracting',
+      done: 0,
+      total,
+    })
+
+    try {
+      const { runPdfOcr } = await import('../ocr/ocrService.ts')
+      const result = await runPdfOcr({
+        documentId,
+        fileBlob: stored.fileBlob,
+        scannedPages: doc.scannedPages,
+        languages: settings.ocr.languages,
+        signal: abort.signal,
+        onPageProgress: (done, t) => {
+          this.updateSnapshot(documentId, {
+            status: 'extracting',
+            stage: 'extracting',
+            done,
+            total: t,
+          })
+        },
+        onAppendPageBlocks: async (pageNumber, blocks) => {
+          await engineClient.withEngine((eng) =>
+            eng.appendBlocks(
+              documentId,
+              { index: pageNumber - 1, label: `Page ${pageNumber}` },
+              blocks,
+            ),
+          )
+        },
+      })
+
+      this.updateSnapshot(documentId, {
+        status: 'embedding',
+        stage: 'embedding',
+        done: 0,
+        total: 1,
+      })
+
+      await engineClient.withEngine(async (eng) => {
+        await eng.finishChunking(documentId)
+        await eng.embedPending(documentId)
+      })
+
+      this.updateSnapshot(documentId, {
+        status: 'ready',
+        stage: 'idle',
+        done: total,
+        total,
+      })
+      return result
+    } finally {
+      this.activeJobs.delete(documentId)
+    }
+  }
+
   /**
    * Auto-prepare hook (F-04): schedules preparation when idle if allowed by settings & device tier.
    */
