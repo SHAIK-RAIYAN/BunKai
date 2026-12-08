@@ -369,7 +369,8 @@ export function SettingsPanel({
 
               {/* Actions Footer */}
               <div className="pt-4 border-t border-white/10 flex flex-col gap-2">
-                {typeof window !== 'undefined' &&
+                {import.meta.env.DEV &&
+                  typeof window !== 'undefined' &&
                   new URLSearchParams(window.location.search).get('ragdebug') === '1' && (
                     <div className="flex flex-col gap-1.5">
                       <button

@@ -1,6 +1,9 @@
+import type { ReactNode } from 'react'
 import { WordHelper, type AutoScrollControlProps } from '../ChatBot/WordHelper'
 
-export type AutoScrollHudProps = AutoScrollControlProps
+export interface AutoScrollHudProps extends AutoScrollControlProps {
+  extraLaunchers?: ReactNode
+}
 
 /**
  * Unified Reader Companion HUD:
@@ -11,6 +14,7 @@ export function AutoScrollHud({
   speed,
   onToggle,
   onSpeedChange,
+  extraLaunchers,
 }: AutoScrollHudProps) {
   return (
     <WordHelper
@@ -20,6 +24,7 @@ export function AutoScrollHud({
         onToggle,
         onSpeedChange,
       }}
+      extraLaunchers={extraLaunchers}
     />
   )
 }

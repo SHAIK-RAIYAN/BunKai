@@ -1,4 +1,6 @@
+import { MessageSquareText } from 'lucide-react'
 import { motion } from 'motion/react'
+import { askLauncherState } from '../../rag/state/askLauncherState'
 import { AnimatedSettingsIcon, AnimatedSidebarIcon } from './Icons'
 
 interface HeaderProps {
@@ -119,8 +121,19 @@ export function Header({
         )}
       </div>
 
-      {/* Right: Immersive Mode & Settings Toggle */}
+      {/* Right: Ask (md+), Immersive Mode & Settings Toggle */}
       <div className="flex items-center gap-1 shrink-0">
+        {showBackButton && (
+          <button
+            type="button"
+            onClick={() => askLauncherState.toggleAsk()}
+            className="hidden md:inline-flex p-2 rounded-lg opacity-80 hover:opacity-100 hover:bg-black/5 dark:hover:bg-white/10 transition-transform active:scale-[0.96] transition-colors"
+            aria-label="Open Ask (questions about this book)"
+            title="Ask this book (Ctrl+K)"
+          >
+            <MessageSquareText size={18} />
+          </button>
+        )}
         {showBackButton && onToggleImmersive && (
           <button
             onClick={onToggleImmersive}

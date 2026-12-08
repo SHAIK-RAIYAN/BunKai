@@ -293,6 +293,32 @@ export function Reader({
         isNavigatingRef.current = true
         const book = bookRef.current
 
+        if (targetHref.startsWith('epubcfi(')) {
+          lastLocationRef.current = targetHref
+          await renditionRef.current.display(targetHref)
+          setCurrentHref(targetHref)
+          updateAllRenditionThemes(currentThemeRef.current, lineHeightRef.current)
+          try {
+            renditionRef.current.annotations.highlight(
+              targetHref,
+              {},
+              () => {},
+              'bunkai-cite-flash',
+              { fill: 'currentColor', 'fill-opacity': '0.18' },
+            )
+            setTimeout(() => {
+              try {
+                renditionRef.current?.annotations.remove(targetHref, 'highlight')
+              } catch {
+                // Ignore annotation removal errors
+              }
+            }, 2500)
+          } catch {
+            // CFI may point to an element rather than a range; ignore silently
+          }
+          return
+        }
+
         // Normalize target HREF and extract fragment anchor if present
         const [cleanHref, anchor] = targetHref.split('#')
         let targetToDisplay = targetHref

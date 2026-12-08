@@ -12,8 +12,9 @@ import {
   X,
 } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useTheme } from '../../context/ThemeContext'
+import { askLauncherState } from '../../rag/state/askLauncherState'
 import { DynamicNumber } from '../UI/DynamicNumber'
 import {
   queryWordHelper,
@@ -34,6 +35,7 @@ export interface AutoScrollControlProps {
 
 export interface WordHelperProps {
   autoScroll?: AutoScrollControlProps
+  extraLaunchers?: ReactNode
 }
 
 interface Entry {
@@ -55,8 +57,19 @@ const SPEED_PRESETS = [
   { label: 'Fast', speed: 110 },
 ]
 
-export function WordHelper({ autoScroll }: WordHelperProps = {}) {
-  const [isOpen, setIsOpen] = useState(false)
+export function WordHelper({ autoScroll, extraLaunchers }: WordHelperProps = {}) {
+  const launcherSnap = useSyncExternalStore(
+    askLauncherState.subscribe,
+    askLauncherState.getSnapshot,
+  )
+  const isOpen = launcherSnap.wordHelperOpen
+  const setIsOpen = useCallback((next: boolean | ((prev: boolean) => boolean)) => {
+    const resolved =
+      typeof next === 'function'
+        ? next(askLauncherState.getSnapshot().wordHelperOpen)
+        : next
+    askLauncherState.setWordHelperOpen(resolved)
+  }, [])
   const [isSpeedExpanded, setIsSpeedExpanded] = useState(false)
   const [input, setInput] = useState('')
   const [isLoading, setIsLoading] = useState(false)
@@ -106,7 +119,7 @@ export function WordHelper({ autoScroll }: WordHelperProps = {}) {
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isOpen])
+  }, [isOpen, setIsOpen])
 
   // Collapse speed popover when clicking anywhere outside or pressing Escape
   useEffect(() => {
@@ -427,6 +440,9 @@ export function WordHelper({ autoScroll }: WordHelperProps = {}) {
             </div>
           </div>
         )}
+
+        {/* Extra Launchers (e.g., Ask) between Auto-Scroll and Word Helper */}
+        {extraLaunchers}
 
         {/* Word Helper Launcher Button (Side by side with scroll button) */}
         <motion.button

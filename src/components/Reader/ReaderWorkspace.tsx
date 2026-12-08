@@ -1,6 +1,8 @@
-import { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react'
+import { useState, useEffect, useRef, useCallback, lazy, Suspense, useSyncExternalStore } from 'react'
 import type { DocumentMetadata, ReadingProgress } from '../../types'
 import { AutoScrollHud } from './AutoScrollHud'
+import { AskLauncher } from '../Ask/AskLauncher'
+import { askLauncherState } from '../../rag/state/askLauncherState'
 import { useAutoScroll } from '../../hooks/useAutoScroll'
 import { usePersistence } from '../../hooks/usePersistence'
 import { useSidebar } from '../Layout/SidebarContext'
@@ -10,6 +12,9 @@ import { parseEpubFile } from '../../lib/epubParser'
 // Lazy-load document engines so EPUB readers pay 0 PDF bundle cost and vice versa
 const EpubReader = lazy(() => import('./Reader').then((m) => ({ default: m.Reader })))
 const PdfReader = lazy(() => import('./PdfReader').then((m) => ({ default: m.PdfReader })))
+const LazyAskWorkspaceMount = lazy(() =>
+  import('../Ask/AskWorkspaceMount').then((m) => ({ default: m.AskWorkspaceMount })),
+)
 
 interface ReaderWorkspaceProps {
   documentMeta: DocumentMetadata
@@ -26,6 +31,10 @@ export function ReaderWorkspace({
 }: ReaderWorkspaceProps) {
   const scrollContainerRef = useRef<HTMLDivElement | null>(null)
   const [currentChapterHref, setCurrentChapterHref] = useState<string | null>(initialProgress?.epubHref || null)
+  const askSnap = useSyncExternalStore(
+    askLauncherState.subscribe,
+    askLauncherState.getSnapshot,
+  )
 
   const { saveReadingProgressDebounced, saveReadingProgressImmediate } = usePersistence()
   const { setToc } = useSidebar()
@@ -236,7 +245,18 @@ export function ReaderWorkspace({
         speed={autoScrollSpeed}
         onToggle={toggleAutoScroll}
         onSpeedChange={setAutoScrollSpeed}
+        extraLaunchers={<AskLauncher />}
       />
+
+      {/* Lazy-mounted Ask Panel */}
+      {(askSnap.hasOpened || askSnap.isOpen) && (
+        <Suspense fallback={null}>
+          <LazyAskWorkspaceMount
+            documentId={documentMeta.id}
+            bookTitle={documentMeta.title}
+          />
+        </Suspense>
+      )}
     </div>
   )
 }
