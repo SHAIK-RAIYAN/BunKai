@@ -41,6 +41,7 @@ export function LibraryView({ onOpenDocument, onDocumentImported }: LibraryViewP
   const askSnap = useSyncExternalStore(
     askLauncherState.subscribe,
     askLauncherState.getSnapshot,
+    askLauncherState.getSnapshot,
   )
 
   const fileInputRef = useRef<HTMLInputElement>(null)

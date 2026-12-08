@@ -26,6 +26,7 @@ export function AskPanel({ isImmersive = false }: AskPanelProps) {
   const snap = useSyncExternalStore(
     askLauncherState.subscribe,
     askLauncherState.getSnapshot,
+    askLauncherState.getSnapshot,
   )
 
   const {

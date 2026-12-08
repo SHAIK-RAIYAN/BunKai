@@ -61,6 +61,7 @@ export function WordHelper({ autoScroll, extraLaunchers }: WordHelperProps = {})
   const launcherSnap = useSyncExternalStore(
     askLauncherState.subscribe,
     askLauncherState.getSnapshot,
+    askLauncherState.getSnapshot,
   )
   const isOpen = launcherSnap.wordHelperOpen
   const setIsOpen = useCallback((next: boolean | ((prev: boolean) => boolean)) => {

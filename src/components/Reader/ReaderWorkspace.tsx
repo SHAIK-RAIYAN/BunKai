@@ -35,6 +35,7 @@ export function ReaderWorkspace({
   const askSnap = useSyncExternalStore(
     askLauncherState.subscribe,
     askLauncherState.getSnapshot,
+    askLauncherState.getSnapshot,
   )
 
   const { saveReadingProgressDebounced, saveReadingProgressImmediate } = usePersistence()

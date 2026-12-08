@@ -12,6 +12,7 @@ export function AskLauncher() {
   const snap = useSyncExternalStore(
     askLauncherState.subscribe,
     askLauncherState.getSnapshot,
+    askLauncherState.getSnapshot,
   )
 
   const isOpen = snap.isOpen && !snap.isMobileCollapsed

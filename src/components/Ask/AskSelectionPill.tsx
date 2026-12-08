@@ -11,6 +11,7 @@ export function AskSelectionPill() {
   const snap = useSyncExternalStore(
     askLauncherState.subscribe,
     askLauncherState.getSnapshot,
+    askLauncherState.getSnapshot,
   )
 
   if (!snap.pendingSelection || snap.isOpen) return null
