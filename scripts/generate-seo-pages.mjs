@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 const DIST_DIR = path.resolve('dist')
 const PUBLIC_DIR = path.resolve('public')
@@ -189,94 +190,9 @@ const CRITICAL_CSS = `
 const PAGES = [
   {
     path: '',
-    title: 'BunKai — Free Online EPUB & PDF Reader (In-Browser & Private)',
+    title: 'BunKai — Private In-Browser EPUB & PDF Reader',
     description:
-      'Read EPUB and PDF documents online with BunKai. Featuring PDF dark mode with true image preservation, continuous EPUB scrolling, auto-scroll, and 100% private in-browser reading.',
-    h1: 'The Modern, Private Online EPUB & PDF Reader',
-    badge: '100% Client-Side • Zero Uploads',
-    contentHtml: `
-      <p class="lead">
-        BunKai is a distraction-free, local-first reading application built for books, research papers, and technical documents. Open <strong>.epub</strong> and <strong>.pdf</strong> files directly in your web browser with zero server uploads, complete offline support, and refined typography.
-      </p>
-
-      <div class="seo-cta-box">
-        <h2 style="margin-top:0;">Open and Read Your Documents Instantly</h2>
-        <p>Drag and drop your book or PDF below. All rendering, caching, and bookmarking happen locally on your device.</p>
-        <a href="/" class="seo-cta-btn">Open BunKai Reader</a>
-      </div>
-
-      <h2>Engineered for Serious Readers</h2>
-      <ul>
-        <li><strong>Dual-Engine Architecture:</strong> Format-specialized engines for reflowable EPUB (epub.js) and fixed-layout PDF (Mozilla PDF.js) without forced compromises.</li>
-        <li><strong>PDF Dark Mode with Image Preservation:</strong> Reads PDF operator lists to transform page text into soft dark mode while displaying photos, illustrations, and charts in their 100% authentic colors.</li>
-        <li><strong>Continuous & Paginated EPUB Modes:</strong> Switch seamlessly between traditional page flips and infinite vertical scrolling across chapter boundaries.</li>
-        <li><strong>Velocity-Driven Auto-Scroll:</strong> Hands-free reading calibrated in exact pixels per second, independent of display refresh rate (60Hz, 120Hz, 144Hz, 240Hz).</li>
-        <li><strong>True Document Privacy:</strong> Documents are stored in your browser's private IndexedDB. Files are never uploaded to any remote server or cloud service.</li>
-        <li><strong>Instant Position Restoration:</strong> Remembers your exact reading location, percentage, and active reading time across browser reboots.</li>
-      </ul>
-
-      <h2>Product Comparison: Why Choose BunKai?</h2>
-      <table class="seo-table">
-        <thead>
-          <tr>
-            <th>Feature</th>
-            <th>BunKai</th>
-            <th>Browser Built-in PDF</th>
-            <th>Desktop Reader (Calibre/Adobe)</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td><strong>Installation</strong></td>
-            <td>None (Runs in Web Browser)</td>
-            <td>Built-in</td>
-            <td>150MB+ App Download Required</td>
-          </tr>
-          <tr>
-            <td><strong>EPUB & PDF Support</strong></td>
-            <td>Yes (Both Formats)</td>
-            <td>PDF Only (No EPUB)</td>
-            <td>Yes</td>
-          </tr>
-          <tr>
-            <td><strong>True PDF Dark Mode</strong></td>
-            <td>Yes (Preserves Photo Colors)</td>
-            <td>No (Inverts All or White)</td>
-            <td>Plugin Required</td>
-          </tr>
-          <tr>
-            <td><strong>Continuous EPUB Scroll</strong></td>
-            <td>Yes (Webtoon-style)</td>
-            <td>N/A</td>
-            <td>No (Page turns only)</td>
-          </tr>
-          <tr>
-            <td><strong>Document Privacy</strong></td>
-            <td>100% Local (Zero Uploads)</td>
-            <td>Local</td>
-            <td>Local</td>
-          </tr>
-        </tbody>
-      </table>
-
-      <h2>Frequently Asked Questions</h2>
-      <div class="seo-faq-item">
-        <h3 class="seo-faq-q">Where can I read an EPUB or PDF online without downloading software?</h3>
-        <p class="seo-faq-a">BunKai (bunkai-reader.vercel.app) opens EPUB and PDF documents directly inside any web browser on Windows, Mac, Linux, Chromebooks, iOS, and Android. No software installation, sign-ups, or extensions are needed.</p>
-      </div>
-      <div class="seo-faq-item">
-        <h3 class="seo-faq-q">Does BunKai upload my files to an external server?</h3>
-        <p class="seo-faq-a">No. BunKai operates on a strict local-first architecture. All file parsing, text rendering, and caching happen directly on your device using WebAssembly and IndexedDB. Your documents never touch an external server.</p>
-      </div>
-      <div class="seo-faq-item">
-        <h3 class="seo-faq-q">What makes BunKai's PDF dark mode different?</h3>
-        <p class="seo-faq-a">Standard dark mode extensions invert the entire page, turning photos, author headshots, and scientific charts into photographic negatives. BunKai analyzes the PDF draw instructions to darken page backgrounds and text while displaying images in their natural, original colors.</p>
-      </div>
-      <div class="seo-faq-item">
-        <h3 class="seo-faq-q">Is BunKai completely free?</h3>
-        <p class="seo-faq-a">Yes. BunKai is free and open-source software with no subscriptions, advertisements, or hidden fees.</p>
-      </div>
-    `,
+      'A focused reading space for EPUB books and PDFs. Your library stays in your browser with PDF dark mode, continuous EPUB scrolling, and zero uploads.',
     structuredData: {
       '@context': 'https://schema.org',
       '@graph': [
@@ -292,41 +208,12 @@ const PAGES = [
             priceCurrency: 'USD',
           },
           description:
-            'A unified local-first EPUB and PDF reading application with PDF dark mode, continuous scrolling, auto-scroll, and local persistence.',
+            'A focused, local-first EPUB and PDF reading application with PDF dark mode, continuous scrolling, auto-scroll, and in-browser library persistence.',
         },
         {
           '@type': 'WebSite',
-          name: 'BunKai Reader',
+          name: 'BunKai',
           url: 'https://bunkai-reader.vercel.app/',
-        },
-        {
-          '@type': 'FAQPage',
-          mainEntity: [
-            {
-              '@type': 'Question',
-              name: 'Where can I read an EPUB or PDF online without downloading software?',
-              acceptedAnswer: {
-                '@type': 'Answer',
-                text: 'BunKai opens EPUB and PDF documents directly inside any web browser without software installation or account registration.',
-              },
-            },
-            {
-              '@type': 'Question',
-              name: 'Does BunKai upload my files to an external server?',
-              acceptedAnswer: {
-                '@type': 'Answer',
-                text: 'No. BunKai operates client-side in the browser using WebAssembly and IndexedDB. Files are never uploaded.',
-              },
-            },
-            {
-              '@type': 'Question',
-              name: "What makes BunKai's PDF dark mode different?",
-              acceptedAnswer: {
-                '@type': 'Answer',
-                text: 'BunKai darkens paper and text while preserving embedded photos, charts, and diagrams in authentic RGB colors.',
-              },
-            },
-          ],
         },
       ],
     },
@@ -823,8 +710,9 @@ const PAGES = [
   },
 ]
 
-function renderPage(templateHtml, page) {
+function renderPage(templateHtml, page, ssrHtml = '') {
   const canonicalUrl = `${BASE_URL}/${page.path ? page.path : ''}`.replace(/([^:]\/)\/+/g, '$1')
+  const isSpaRoot = page.path === ''
 
   let headTags = `
     <title>${page.title}</title>
@@ -844,9 +732,11 @@ function renderPage(templateHtml, page) {
     <meta name="twitter:title" content="${page.title}" />
     <meta name="twitter:description" content="${page.description}" />
     <meta name="twitter:image" content="${BASE_URL}/Bunkai-Chi-logo.png" />
-
-    <style>${CRITICAL_CSS}</style>
   `
+
+  if (!isSpaRoot) {
+    headTags += `\n    <style>${CRITICAL_CSS}</style>\n`
+  }
 
   if (page.structuredData) {
     headTags += `
@@ -856,8 +746,11 @@ function renderPage(templateHtml, page) {
     `
   }
 
-  const isSpaRoot = page.path === ''
-  const innerSeo = `
+  let crawlableBody
+  if (isSpaRoot) {
+    crawlableBody = `<div id="root">${ssrHtml}</div>`
+  } else {
+    const innerSeo = `
     <div class="seo-container" id="seo-prerender">
       <header class="seo-header">
         <a href="/" class="seo-logo">
@@ -889,10 +782,8 @@ function renderPage(templateHtml, page) {
       </div>
     </div>
   `
-
-  const crawlableBody = isSpaRoot
-    ? `<div id="root">${innerSeo}</div>`
-    : `<div id="root"></div>\n${innerSeo}`
+    crawlableBody = `<div id="root"></div>\n${innerSeo}`
+  }
 
   // Replace <title> and inject metadata into template
   let html = templateHtml.replace(/<title>.*?<\/title>/s, '')
@@ -994,10 +885,21 @@ Sitemap: ${BASE_URL}/sitemap.xml
 `
 }
 
-function generate() {
+async function generate() {
   const indexTemplatePath = path.join(DIST_DIR, 'index.html')
   if (!fs.existsSync(indexTemplatePath)) {
     console.error('dist/index.html not found! Run vite build first.')
+    process.exit(1)
+  }
+
+  const ssrDir = path.join(DIST_DIR, 'ssr')
+  const ssrEntryPath = path.join(ssrDir, 'entry-server.js')
+  let ssrHtml = ''
+  if (fs.existsSync(ssrEntryPath)) {
+    const ssrModule = await import(pathToFileURL(ssrEntryPath).href)
+    ssrHtml = ssrModule.render()
+  } else {
+    console.error('dist/ssr/entry-server.js not found! Run vite build --ssr first.')
     process.exit(1)
   }
 
@@ -1005,11 +907,11 @@ function generate() {
   console.log(`Generating ${PAGES.length} static SEO prerendered pages for ${BASE_URL}...`)
 
   for (const page of PAGES) {
-    const rendered = renderPage(templateHtml, page)
+    const rendered = renderPage(templateHtml, page, page.path === '' ? ssrHtml : '')
 
     if (page.path === '') {
       fs.writeFileSync(indexTemplatePath, rendered, 'utf8')
-      console.log(`✓ Generated: dist/index.html`)
+      console.log(`✓ Generated: dist/index.html (React SSR hydrated homepage)`)
     } else {
       const outDir = path.join(DIST_DIR, page.path)
       fs.mkdirSync(outDir, { recursive: true })
@@ -1017,6 +919,20 @@ function generate() {
       console.log(`✓ Generated: dist/${page.path}/index.html`)
     }
   }
+
+  // Clean up temporary SSR build directory
+  if (fs.existsSync(ssrDir)) {
+    fs.rmSync(ssrDir, { recursive: true, force: true })
+  }
+
+  // Generate /library SPA shell (noindex) so direct navigation & refresh return HTTP 200 on Vercel
+  const libraryDir = path.join(DIST_DIR, 'library')
+  fs.mkdirSync(libraryDir, { recursive: true })
+  const libraryHtml = templateHtml
+    .replace(/<title>.*?<\/title>/s, '<title>Library — BunKai</title>')
+    .replace('<meta name="robots" content="index, follow" />', '<meta name="robots" content="noindex, follow" />')
+  fs.writeFileSync(path.join(libraryDir, 'index.html'), libraryHtml, 'utf8')
+  console.log(`✓ Generated: dist/library/index.html (SPA library shell, noindex)`)
 
   // Generate sitemap.xml and robots.txt in both public and dist directories
   const sitemapXml = generateSitemap()
@@ -1042,6 +958,6 @@ function generate() {
 }
 
 // Execute generate when run directly
-generate()
+await generate()
 
 export { PAGES, renderPage, generate, BASE_URL }

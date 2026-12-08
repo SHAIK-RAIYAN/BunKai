@@ -155,6 +155,30 @@ export function HomeFooter({ onOpenLibrary }: HomeFooterProps) {
             </span>
           </div>
 
+          <nav
+            aria-label="Footer navigation"
+            className="flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--text-muted)]"
+          >
+            <a href="/epub-reader-online" className="transition-colors hover:text-[var(--text-primary)]">
+              EPUB Reader
+            </a>
+            <a href="/pdf-reader-online" className="transition-colors hover:text-[var(--text-primary)]">
+              PDF Reader
+            </a>
+            <a href="/dark-pdf-reader" className="transition-colors hover:text-[var(--text-primary)]">
+              Dark PDF
+            </a>
+            <a href="/guides/how-to-open-epub-files" className="transition-colors hover:text-[var(--text-primary)]">
+              Guides
+            </a>
+            <a href="/about" className="transition-colors hover:text-[var(--text-primary)]">
+              About
+            </a>
+            <a href="/privacy" className="transition-colors hover:text-[var(--text-primary)]">
+              Privacy
+            </a>
+          </nav>
+
           <span
             className="
               font-mono text-[10px]

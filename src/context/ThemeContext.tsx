@@ -36,6 +36,7 @@ const DEFAULT_SETTINGS: ReaderSettings = {
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<ReaderSettings>(() => {
+    if (typeof window === 'undefined') return DEFAULT_SETTINGS
     try {
       const stored = localStorage.getItem(SETTINGS_KEY)
       return stored ? { ...DEFAULT_SETTINGS, ...JSON.parse(stored) } : DEFAULT_SETTINGS

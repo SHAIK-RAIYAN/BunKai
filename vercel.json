@@ -24,6 +24,7 @@
     }
   ],
   "rewrites": [
-    { "source": "/(.*)", "destination": "/index.html" }
+    { "source": "/library", "destination": "/index.html" },
+    { "source": "/library/(.*)", "destination": "/index.html" }
   ]
 }
