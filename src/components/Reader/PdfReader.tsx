@@ -7,6 +7,7 @@ import { extractPdfToc } from '../../lib/pdfOutline'
 import { PdfPage } from './PdfPage'
 import { useTheme } from '../../context/ThemeContext'
 import { useSidebar } from '../Layout/SidebarContext'
+import { askLauncherState } from '../../rag/state/askLauncherState'
 import type { PdfAppearanceMode, PdfImageTreatment } from '../../types'
 
 interface PdfReaderProps {
@@ -22,6 +23,7 @@ interface PdfReaderProps {
 
 export function PdfReader({
   data,
+  documentId,
   loading: parentLoading,
   initialPage = 1,
   initialOffsetRatio = 0,
@@ -264,8 +266,38 @@ export function PdfReader({
     }
 
     registerNavigation(handlePdfNavigation)
-    return () => registerNavigation(() => {})
-  }, [jumpToPage, registerNavigation])
+
+    const pendingNav = askLauncherState.getSnapshot().pendingCitationNav
+    if (pendingNav && documentId && pendingNav.documentId === documentId) {
+      askLauncherState.clearPendingCitationNav()
+      handlePdfNavigation(pendingNav.href)
+    }
+
+    const handleSelectionChange = () => {
+      const sel = window.getSelection()
+      if (!sel || sel.isCollapsed) {
+        if (askLauncherState.getSnapshot().pendingSelection) {
+          askLauncherState.setPendingSelection(null)
+        }
+        return
+      }
+      const anchorEl =
+        sel.anchorNode instanceof Element
+          ? sel.anchorNode
+          : sel.anchorNode?.parentElement
+      if (!anchorEl?.closest('.textLayer')) return
+      const text = sel.toString().trim()
+      if (text.length >= 3 && text.length <= 2000) {
+        askLauncherState.setPendingSelection({ text })
+      }
+    }
+    document.addEventListener('selectionchange', handleSelectionChange)
+
+    return () => {
+      document.removeEventListener('selectionchange', handleSelectionChange)
+      registerNavigation(() => {})
+    }
+  }, [documentId, jumpToPage, registerNavigation])
 
   // 7. Zoom Controls (±5% per step)
   const handleZoomIn = () => setScale((s) => Math.min(3.0, Number((s + 0.05).toFixed(2))))

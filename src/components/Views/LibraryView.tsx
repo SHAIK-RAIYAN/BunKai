@@ -1,6 +1,6 @@
-import { useState, useRef, useEffect, useMemo, useCallback } from 'react'
+import { useState, useRef, useEffect, useMemo, useCallback, lazy, Suspense, useSyncExternalStore } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
-import { Trash2, X } from 'lucide-react'
+import { MessageSquareText, Trash2, X } from 'lucide-react'
 import type { DocumentMetadata, ReadingProgress } from '../../types'
 import { usePersistence } from '../../hooks/usePersistence'
 import { useToast } from '../../context/ToastContext'
@@ -10,6 +10,13 @@ import { AnimatedUploadIcon, AnimatedSearchIcon, AnimatedBookIcon } from '../UI/
 import { Confetti } from '../UI/Confetti'
 import { generatePdfThumbnail } from '../../lib/pdfThumbnail'
 import { updateDocumentMetadata } from '../../lib/db'
+import { askLauncherState } from '../../rag/state/askLauncherState'
+import type { RagDocRecord } from '../../rag/types'
+import { LibraryAiChip } from '../Ask/LibraryAiChip'
+
+const LazyAskWorkspaceMount = lazy(() =>
+  import('../Ask/AskWorkspaceMount').then((m) => ({ default: m.AskWorkspaceMount })),
+)
 
 interface LibraryViewProps {
   onOpenDocument: (documentId: string) => void
@@ -30,6 +37,11 @@ export function LibraryView({ onOpenDocument, onDocumentImported }: LibraryViewP
     title: string
   } | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
+  const [ragDocsMap, setRagDocsMap] = useState<Record<string, RagDocRecord>>({})
+  const askSnap = useSyncExternalStore(
+    askLauncherState.subscribe,
+    askLauncherState.getSnapshot,
+  )
 
   const fileInputRef = useRef<HTMLInputElement>(null)
   const {
@@ -69,6 +81,16 @@ export function LibraryView({ onOpenDocument, onDocumentImported }: LibraryViewP
       }
       setProgressMap(pMap)
       setThumbnails((prev) => ({ ...prev, ...tMap }))
+
+      // Load RAG index status badges for library cards
+      void import('../../rag/db/ragDb')
+        .then((m) => m.getAllRagDocs())
+        .then((ragList) => {
+          const map: Record<string, RagDocRecord> = {}
+          for (const r of ragList) map[r.documentId] = r
+          setRagDocsMap(map)
+        })
+        .catch(() => {})
 
       // If a book was recently completed, trigger celebration confetti once and mark consumed
       if (pendingCelebrationId) {
@@ -119,6 +141,11 @@ export function LibraryView({ onOpenDocument, onDocumentImported }: LibraryViewP
 
       await refreshLibrary()
       onDocumentImported(metadata)
+
+      // Auto-prepare newly imported book when idle if enabled (F-04)
+      void import('../../rag/ingest/ingestController')
+        .then((m) => m.ingestController.maybeAutoPrepare(metadata))
+        .catch(() => {})
     } catch (err: unknown) {
       console.error('Import error:', err)
       const message = err instanceof Error ? err.message : 'Failed to import document'
@@ -265,6 +292,24 @@ export function LibraryView({ onOpenDocument, onDocumentImported }: LibraryViewP
               />
             </div>
 
+            {/* Ask Library Button */}
+            {documents.length > 0 && (
+              <button
+                type="button"
+                onClick={() => askLauncherState.openAsk()}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                  isLight
+                    ? 'bg-gray-100 border-gray-200 text-gray-800 hover:bg-gray-200'
+                    : 'bg-white/5 border-white/10 text-zinc-200 hover:bg-white/10'
+                }`}
+                aria-label="Ask library"
+                title="Ask across prepared books"
+              >
+                <MessageSquareText size={14} />
+                <span className="hidden md:inline">Ask library</span>
+              </button>
+            )}
+
             {/* Import Button */}
             <button
               onClick={() => fileInputRef.current?.click()}
@@ -381,6 +426,26 @@ export function LibraryView({ onOpenDocument, onDocumentImported }: LibraryViewP
                           <span className="px-2 py-0.5 rounded text-[10px] font-medium tracking-wide bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
                             Completed
                           </span>
+                        )}
+
+                        {ragDocsMap[doc.id] && (
+                          <LibraryAiChip
+                            ragDoc={ragDocsMap[doc.id]}
+                            onRebuild={(id) => {
+                              void import('../../rag/ingest/ingestController')
+                                .then((m) =>
+                                  m.ingestController
+                                    .cancel(id)
+                                    .then(() => m.ingestController.prepare(id)),
+                                )
+                                .then(() => refreshLibrary())
+                            }}
+                            onDeleteIndex={(id) => {
+                              void import('../../rag/db/ragDb')
+                                .then((m) => m.clearRagData(id))
+                                .then(() => refreshLibrary())
+                            }}
+                          />
                         )}
                       </div>
 
@@ -575,6 +640,16 @@ export function LibraryView({ onOpenDocument, onDocumentImported }: LibraryViewP
           </div>
         )}
       </AnimatePresence>
+
+      {/* Library-scope Ask Panel */}
+      {(askSnap.hasOpened || askSnap.isOpen) && (
+        <Suspense fallback={null}>
+          <LazyAskWorkspaceMount
+            documentId={null}
+            bookTitle="Library"
+          />
+        </Suspense>
+      )}
     </div>
   )
 }

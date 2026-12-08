@@ -38,6 +38,11 @@ import type {
   ChatMessageRecord,
   Citation,
 } from '../../rag/types'
+import {
+  exportStudySetMarkdown,
+  generateStudySet,
+} from '../../rag/tasks/studySet'
+import { recapSoFar, summarizeUnit } from '../../rag/tasks/summarize'
 import { useSidebar } from '../Layout/SidebarContext'
 import { AskContext, type PendingConsentRequest } from './useAsk'
 import { useIndexStatus } from './useIndexStatus'
@@ -82,6 +87,19 @@ export function AskProvider({
   const abortRef = useRef<AbortController | null>(null)
   const { navigate } = useSidebar()
   const indexStatus = useIndexStatus(documentId)
+
+  // Sync pending selection from AskSelectionPill into focusContext
+  useEffect(() => {
+    const syncSelection = () => {
+      const snap = askLauncherState.getSnapshot()
+      if (snap.isOpen && snap.pendingSelection) {
+        setFocusContext(snap.pendingSelection)
+        askLauncherState.setPendingSelection(null)
+      }
+    }
+    syncSelection()
+    return askLauncherState.subscribe(syncSelection)
+  }, [])
 
   // Refresh resolved selection whenever settings change
   useEffect(() => {
@@ -175,6 +193,130 @@ export function AskProvider({
       state.scope,
       state.streaming,
       state.style,
+    ],
+  )
+
+  const runBookTask = useCallback(
+    async (kind: 'summary' | 'recap' | 'study') => {
+      if (!documentId || state.streaming) return
+      if (!activeSelection) {
+        await askQuestion(
+          kind === 'summary'
+            ? 'Summarize this chapter.'
+            : kind === 'recap'
+              ? 'Recap the story so far.'
+              : 'Make a study set for this chapter.',
+        )
+        return
+      }
+
+      const unitIdx = currentUnitIndex ?? 0
+      const label =
+        kind === 'summary'
+          ? `Summarize ${currentUnitLabel || `Section ${unitIdx + 1}`}`
+          : kind === 'recap'
+            ? 'Recap the story so far'
+            : `Study set for ${currentUnitLabel || `Section ${unitIdx + 1}`}`
+
+      const thread = state.activeThreadId
+        ? state.threads.find((t) => t.id === state.activeThreadId) ??
+          (await createThread(documentKey, label))
+        : await createThread(documentKey, label)
+
+      const userMsg: ChatMessageRecord = {
+        id: crypto.randomUUID(),
+        threadId: thread.id,
+        role: 'user',
+        content: label,
+        createdAt: Date.now(),
+      }
+      await appendMessage(userMsg)
+      const assistantId = crypto.randomUUID()
+      dispatch({
+        type: 'ASK_START',
+        thread,
+        userMessage: userMsg,
+        assistantMessageId: assistantId,
+      })
+
+      const controller = new AbortController()
+      abortRef.current = controller
+
+      try {
+        let content = ''
+        let citations: Citation[] = []
+        if (kind === 'summary') {
+          const res = await summarizeUnit({
+            documentId,
+            unitIndex: unitIdx,
+            style: state.style,
+            selection: activeSelection,
+            signal: controller.signal,
+          })
+          content = res.content
+          citations = res.citations
+        } else if (kind === 'recap') {
+          const res = await recapSoFar({
+            documentId,
+            maxUnitIndex: unitIdx,
+            style: state.style,
+            selection: activeSelection,
+            signal: controller.signal,
+          })
+          content = res.note ? `${res.content}\n\n_${res.note}_` : res.content
+          citations = res.citations
+        } else {
+          const res = await generateStudySet({
+            documentId,
+            unitIndex: unitIdx,
+            selection: activeSelection,
+            signal: controller.signal,
+          })
+          content = exportStudySetMarkdown(res.unitLabel, res.data)
+          citations = res.citations
+        }
+
+        const assistantMsg: ChatMessageRecord = {
+          id: assistantId,
+          threadId: thread.id,
+          role: 'assistant',
+          content,
+          createdAt: Date.now(),
+          status: 'complete',
+          citations,
+          model: {
+            providerId: activeSelection.provider.id,
+            modelId: activeSelection.modelId,
+            displayName: activeSelection.displayName,
+            badge: activeSelection.badge,
+          },
+          task: kind,
+        }
+        await appendMessage(assistantMsg)
+        dispatch({ type: 'STREAM_DONE', message: assistantMsg })
+      } catch (err) {
+        dispatch({
+          type: 'STREAM_ERROR',
+          error: {
+            code: 'UNKNOWN',
+            message: err instanceof Error ? err.message : 'Book task failed.',
+          },
+        })
+      } finally {
+        abortRef.current = null
+      }
+    },
+    [
+      activeSelection,
+      askQuestion,
+      currentUnitIndex,
+      currentUnitLabel,
+      documentId,
+      documentKey,
+      state.activeThreadId,
+      state.streaming,
+      state.style,
+      state.threads,
     ],
   )
 
@@ -445,12 +587,16 @@ export function AskProvider({
   const navigateToCitation = useCallback(
     (citation: Citation) => {
       if (!citation.href) return
+      if (citation.documentId && citation.documentId !== documentId) {
+        askLauncherState.requestCrossBookNavigation(citation.documentId, citation.href)
+        return
+      }
       navigate(citation.href)
       if (typeof window !== 'undefined' && window.innerWidth < 640) {
         askLauncherState.collapseMobileToMiniBar(`[${citation.n}] ${citation.label}`)
       }
     },
-    [navigate],
+    [documentId, navigate],
   )
 
   return (
@@ -470,6 +616,7 @@ export function AskProvider({
         setThreadListOpen,
         indexStatus,
         askQuestion,
+        runBookTask,
         searchPassagesOnly,
         stopGenerating,
         retryMessage,

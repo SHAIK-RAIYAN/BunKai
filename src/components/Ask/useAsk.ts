@@ -48,6 +48,7 @@ export interface AskContextValue {
     refresh: () => Promise<void>
   }
   askQuestion: (question: string) => Promise<void>
+  runBookTask: (kind: 'summary' | 'recap' | 'study') => Promise<void>
   searchPassagesOnly: (query: string) => Promise<void>
   stopGenerating: () => void
   retryMessage: (messageId: string, override?: { providerId: string; modelId: string }) => Promise<void>

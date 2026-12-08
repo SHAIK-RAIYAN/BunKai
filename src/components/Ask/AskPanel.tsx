@@ -43,6 +43,7 @@ export function AskPanel({ isImmersive = false }: AskPanelProps) {
     setThreadListOpen,
     indexStatus,
     askQuestion,
+    runBookTask,
     searchPassagesOnly,
     stopGenerating,
     retryMessage,
@@ -200,6 +201,7 @@ export function AskPanel({ isImmersive = false }: AskPanelProps) {
           currentUnitLabel={currentUnitLabel}
           isReady={isReady}
           onAskPrompt={(q) => void askQuestion(q)}
+          onRunBookTask={documentId ? (kind) => void runBookTask(kind) : undefined}
           onPassageSearch={() => {
             void searchPassagesOnly(currentUnitLabel || bookTitle)
           }}

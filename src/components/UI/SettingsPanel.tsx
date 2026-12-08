@@ -1,7 +1,12 @@
+import { useState, lazy, Suspense } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
 import { useTheme } from '../../context/ThemeContext'
 import { DynamicNumber } from './DynamicNumber'
 import { AnimatedCloseIcon } from './Icons'
+
+const LazyAiSettingsSheet = lazy(() =>
+  import('../Ask/AiSettingsSheet').then((m) => ({ default: m.AiSettingsSheet })),
+)
 
 interface SettingsPanelProps {
   isOpen: boolean
@@ -22,6 +27,7 @@ export function SettingsPanel({
   isImmersive = false,
   onToggleImmersive,
 }: SettingsPanelProps) {
+  const [aiSettingsOpen, setAiSettingsOpen] = useState(false)
   const {
     currentTheme,
     setCurrentTheme,
@@ -367,6 +373,25 @@ export function SettingsPanel({
                 />
               </div>
 
+              {/* AI & Models Row */}
+              <div className="mb-4 pt-3 border-t border-white/10 flex items-center justify-between">
+                <div>
+                  <div className="text-xs font-medium opacity-85">AI &amp; Models</div>
+                  <div className="text-[10px] opacity-50">Providers, keys, indexing &amp; storage</div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setAiSettingsOpen(true)}
+                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-colors ${
+                    isLight
+                      ? 'bg-zinc-900 text-white hover:bg-black'
+                      : 'bg-white/15 text-white hover:bg-white/25'
+                  }`}
+                >
+                  Open AI settings
+                </button>
+              </div>
+
               {/* Actions Footer */}
               <div className="pt-4 border-t border-white/10 flex flex-col gap-2">
                 {import.meta.env.DEV &&
@@ -493,6 +518,14 @@ export function SettingsPanel({
             </div>
           </motion.div>
         </>
+      )}
+      {aiSettingsOpen && (
+        <Suspense fallback={null}>
+          <LazyAiSettingsSheet
+            isOpen={aiSettingsOpen}
+            onClose={() => setAiSettingsOpen(false)}
+          />
+        </Suspense>
       )}
     </AnimatePresence>
   )

@@ -1,7 +1,17 @@
 /**
- * Tiny zero-dependency external store for Ask panel open/collapsed/progress state.
+ * Tiny zero-dependency external store for Ask panel open/collapsed/progress/selection state.
  * Safe to import from eager shell/header/companion-bar code without pulling src/rag/**.
  */
+
+export interface PendingSelectionContext {
+  text: string
+  locatorHref?: string
+}
+
+export interface PendingCitationNav {
+  documentId: string
+  href: string
+}
 
 export interface AskLauncherSnapshot {
   isOpen: boolean
@@ -11,6 +21,8 @@ export interface AskLauncherSnapshot {
   isStreaming: boolean
   indexProgress: number | null
   wordHelperOpen: boolean
+  pendingSelection: PendingSelectionContext | null
+  pendingCitationNav: PendingCitationNav | null
 }
 
 let state: AskLauncherSnapshot = {
@@ -21,6 +33,8 @@ let state: AskLauncherSnapshot = {
   isStreaming: false,
   indexProgress: null,
   wordHelperOpen: false,
+  pendingSelection: null,
+  pendingCitationNav: null,
 }
 
 const listeners = new Set<() => void>()
@@ -114,6 +128,22 @@ export const askLauncherState = {
       isOpen: wordHelperOpen ? false : state.isOpen,
       isMobileCollapsed: wordHelperOpen ? false : state.isMobileCollapsed,
     }
+    emit()
+  },
+
+  setPendingSelection(pendingSelection: PendingSelectionContext | null): void {
+    state = { ...state, pendingSelection }
+    emit()
+  },
+
+  requestCrossBookNavigation(documentId: string, href: string): void {
+    state = { ...state, pendingCitationNav: { documentId, href } }
+    emit()
+  },
+
+  clearPendingCitationNav(): void {
+    if (!state.pendingCitationNav) return
+    state = { ...state, pendingCitationNav: null }
     emit()
   },
 }

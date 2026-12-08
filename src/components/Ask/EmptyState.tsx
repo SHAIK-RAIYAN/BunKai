@@ -7,6 +7,7 @@ interface EmptyStateProps {
   currentUnitLabel: string | null
   isReady: boolean
   onAskPrompt: (question: string) => void
+  onRunBookTask?: (kind: 'summary' | 'recap' | 'study') => void
   onPassageSearch: () => void
   onPrepare?: () => void
 }
@@ -16,6 +17,7 @@ export function EmptyState({
   currentUnitLabel,
   isReady,
   onAskPrompt,
+  onRunBookTask,
   onPassageSearch,
   onPrepare,
 }: EmptyStateProps) {
@@ -35,22 +37,29 @@ export function EmptyState({
       label: 'Summarize this chapter',
       icon: ListTree,
       onClick: () =>
-        onAskPrompt(
-          currentUnitLabel
-            ? `Summarize ${currentUnitLabel} clearly with key points.`
-            : 'Summarize the main points of this section.',
-        ),
+        onRunBookTask
+          ? onRunBookTask('summary')
+          : onAskPrompt(
+              currentUnitLabel
+                ? `Summarize ${currentUnitLabel} clearly with key points.`
+                : 'Summarize the main points of this section.',
+            ),
     },
     {
       label: 'Recap the story so far',
       icon: History,
-      onClick: () => onAskPrompt('Recap the key events and ideas up to this point.'),
+      onClick: () =>
+        onRunBookTask
+          ? onRunBookTask('recap')
+          : onAskPrompt('Recap the key events and ideas up to this point.'),
     },
     {
       label: 'Make flashcards for this chapter',
       icon: GraduationCap,
       onClick: () =>
-        onAskPrompt('List 5 key concepts or terms from this chapter with short definitions.'),
+        onRunBookTask
+          ? onRunBookTask('study')
+          : onAskPrompt('List 5 key concepts or terms from this chapter with short definitions.'),
     },
     {
       label: 'Find a passage…',

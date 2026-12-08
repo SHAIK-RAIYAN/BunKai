@@ -7,6 +7,7 @@ import { HomePage } from './components/Home/HomePage'
 import { WordHelper } from './components/ChatBot/WordHelper'
 import { usePersistence } from './hooks/usePersistence'
 import { updateDocumentMetadata } from './lib/db'
+import { askLauncherState } from './rag/state/askLauncherState'
 import type { DocumentMetadata, ReadingProgress, StoredDocument } from './types'
 
 const AppShell = lazy(() => import('./components/Layout/AppShell').then((m) => ({ default: m.AppShell })))
@@ -125,6 +126,16 @@ function AppContent() {
     },
     [loadDocument, getReadingProgress, addToast, setToc],
   )
+
+  // Cross-book citation navigation from Library or multi-book Ask
+  useEffect(() => {
+    return askLauncherState.subscribe(() => {
+      const pending = askLauncherState.getSnapshot().pendingCitationNav
+      if (pending && pending.documentId !== activeDocument?.metadata.id) {
+        void handleOpenDocument(pending.documentId)
+      }
+    })
+  }, [activeDocument?.metadata.id, handleOpenDocument])
 
   // Document imported from Library drag & drop
   const handleDocumentImported = useCallback(

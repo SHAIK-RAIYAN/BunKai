@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback, lazy, Suspense, useSyncExtern
 import type { DocumentMetadata, ReadingProgress } from '../../types'
 import { AutoScrollHud } from './AutoScrollHud'
 import { AskLauncher } from '../Ask/AskLauncher'
+import { AskSelectionPill } from '../Ask/AskSelectionPill'
 import { askLauncherState } from '../../rag/state/askLauncherState'
 import { useAutoScroll } from '../../hooks/useAutoScroll'
 import { usePersistence } from '../../hooks/usePersistence'
@@ -245,7 +246,12 @@ export function ReaderWorkspace({
         speed={autoScrollSpeed}
         onToggle={toggleAutoScroll}
         onSpeedChange={setAutoScrollSpeed}
-        extraLaunchers={<AskLauncher />}
+        extraLaunchers={
+          <>
+            <AskSelectionPill />
+            <AskLauncher />
+          </>
+        }
       />
 
       {/* Lazy-mounted Ask Panel */}

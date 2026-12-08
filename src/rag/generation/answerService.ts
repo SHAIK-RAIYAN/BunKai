@@ -27,6 +27,11 @@ import type {
 } from '../types.ts'
 import { isNotFoundAnswer, parseAndVerifyCitations } from './citations.ts'
 import {
+  buildComparePrompt,
+  detectCompareSubjects,
+  retrieveForCompare,
+} from '../tasks/compare.ts'
+import {
   buildContextSources,
   trimHistoryForPrompt,
   type BookMeta,
@@ -182,12 +187,31 @@ export async function runAskQuestion(
 
   dispatch({ type: 'ASK_PHASE', phase: 'searching' })
   const documentIds = scopeToDocumentIds(input.scope)
-  const searchResult = await searchEngineFn({
-    query: standaloneQuery,
-    documentIds,
-    filters: buildSearchFilters(input.scope),
-    focusText: input.focusContext?.text,
-  })
+  const filters = buildSearchFilters(input.scope)
+  const compareSubjects = detectCompareSubjects(standaloneQuery)
+  let searchResult: SearchResult
+
+  if (compareSubjects) {
+    const mergedItems = await retrieveForCompare(
+      compareSubjects[0],
+      compareSubjects[1],
+      documentIds,
+      searchEngineFn,
+      filters,
+    )
+    searchResult = {
+      items: mergedItems,
+      relevance: mergedItems.length > 0 ? 'good' : 'none',
+      diagnostics: { lexicalMs: 0, vectorMs: 0, totalMs: 0, candidates: mergedItems.length },
+    }
+  } else {
+    searchResult = await searchEngineFn({
+      query: standaloneQuery,
+      documentIds,
+      filters,
+      focusText: input.focusContext?.text,
+    })
+  }
 
   const docMetas = await Promise.all(documentIds.map((id) => getDocMetaFn(id)))
   const booksById: Record<string, BookMeta> = {}
@@ -254,7 +278,9 @@ export async function runAskQuestion(
     scopeLine: formatScopeLine(input.scope),
     sourceBlocks: built.sourceBlocks,
     focusText: input.focusContext?.text,
-    question: input.question,
+    question: compareSubjects
+      ? buildComparePrompt(compareSubjects[0], compareSubjects[1])
+      : input.question,
     history: promptHistory,
   })
 
