@@ -746,6 +746,11 @@ const PAGES = [
         BunKai does not transmit document filenames, book titles, reading progress, or document contents to any external analytics service, crawler, or server.
       </p>
 
+      <h2>4. AI Features &amp; Ask (Browser-Only RAG)</h2>
+      <p>
+        Book indexing, embeddings, and hybrid search run locally inside your browser. With on-device WebGPU models, nothing leaves your device. If you opt into a cloud AI provider (using your own key or OAuth), only your question and a few short matching excerpts are sent directly from your browser to that provider after consent—never the full book and never through any BunKai server.
+      </p>
+
       <div class="seo-cta-box">
         <h2 style="margin-top:0;">Read Privately Today</h2>
         <p>No account required. Your books stay strictly on your device.</p>
