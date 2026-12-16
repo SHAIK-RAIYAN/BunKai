@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback, lazy, Suspense, useSyncExternalStore } from 'react'
+import { useState, useEffect, useRef, useCallback, lazy, Suspense, useSyncExternalStore, useMemo } from 'react'
 import type { DocumentMetadata, ReadingProgress } from '../../types'
 import { AutoScrollHud } from './AutoScrollHud'
 import { AskLauncher } from '../Ask/AskLauncher'
@@ -6,7 +6,7 @@ import { AskSelectionPill } from '../Ask/AskSelectionPill'
 import { askLauncherState } from '../../rag/state/askLauncherState'
 import { useAutoScroll } from '../../hooks/useAutoScroll'
 import { usePersistence } from '../../hooks/usePersistence'
-import { useSidebar } from '../Layout/SidebarContext'
+import { useSidebar, type TocItem } from '../Layout/SidebarContext'
 import { useTheme } from '../../context/ThemeContext'
 import { parseEpubFile } from '../../lib/epubParser'
 
@@ -32,6 +32,7 @@ export function ReaderWorkspace({
 }: ReaderWorkspaceProps) {
   const scrollContainerRef = useRef<HTMLDivElement | null>(null)
   const [currentChapterHref, setCurrentChapterHref] = useState<string | null>(initialProgress?.epubHref || null)
+  const [currentPdfPage, setCurrentPdfPage] = useState<number>(initialProgress?.pdfPage || 1)
   const askSnap = useSyncExternalStore(
     askLauncherState.subscribe,
     askLauncherState.getSnapshot,
@@ -39,7 +40,7 @@ export function ReaderWorkspace({
   )
 
   const { saveReadingProgressDebounced, saveReadingProgressImmediate } = usePersistence()
-  const { setToc } = useSidebar()
+  const { toc, setToc, currentHref } = useSidebar()
   const { autoScrollSpeed, setAutoScrollSpeed } = useTheme()
 
   const latestProgressRef = useRef<ReadingProgress>({
@@ -153,6 +154,7 @@ export function ReaderWorkspace({
   // 4. Handle PDF position changes
   const handlePdfPageChange = useCallback(
     (page: number, totalPages: number, offsetRatio: number) => {
+      setCurrentPdfPage(page)
       const rawPct = totalPages > 0 ? page / totalPages : 0
       const isCompleted = page === totalPages && totalPages > 0
       const percentage = isCompleted ? 1.0 : rawPct
@@ -202,6 +204,38 @@ export function ReaderWorkspace({
       document.removeEventListener('visibilitychange', handleVisibilityChange)
     }
   }, [saveReadingProgressImmediate])
+
+  const { currentUnitIndex, currentUnitLabel } = useMemo(() => {
+    if (documentMeta.format === 'pdf') {
+      return {
+        currentUnitIndex: Math.max(0, currentPdfPage - 1),
+        currentUnitLabel: `Page ${currentPdfPage}`,
+      }
+    }
+    const flat: TocItem[] = []
+    const walk = (items: TocItem[]) => {
+      for (const item of items) {
+        flat.push(item)
+        if (item.subitems?.length) walk(item.subitems)
+      }
+    }
+    walk(toc)
+    const activeHref = (currentChapterHref || currentHref || '').split('#')[0]
+    if (!activeHref || flat.length === 0) {
+      return { currentUnitIndex: null, currentUnitLabel: null }
+    }
+    const idx = flat.findIndex((item) => {
+      const base = item.href.split('#')[0]
+      return base === activeHref || activeHref.endsWith(base) || base.endsWith(activeHref)
+    })
+    if (idx === -1) {
+      return { currentUnitIndex: null, currentUnitLabel: null }
+    }
+    return {
+      currentUnitIndex: idx,
+      currentUnitLabel: flat[idx].label?.trim() || null,
+    }
+  }, [documentMeta.format, currentPdfPage, toc, currentChapterHref, currentHref])
 
   return (
     <div className="h-full w-full relative flex flex-col overflow-hidden">
@@ -261,6 +295,8 @@ export function ReaderWorkspace({
           <LazyAskWorkspaceMount
             documentId={documentMeta.id}
             bookTitle={documentMeta.title}
+            currentUnitIndex={currentUnitIndex}
+            currentUnitLabel={currentUnitLabel}
           />
         </Suspense>
       )}
