@@ -1,4 +1,4 @@
-import { History, Plus, SlidersHorizontal, X } from 'lucide-react'
+import { ChevronDown, EyeOff, History, Plus, SlidersHorizontal, X } from 'lucide-react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useTheme } from '../../context/ThemeContext'
@@ -10,6 +10,7 @@ import { AskMobileSheet } from './AskMobileSheet'
 import { AskStatusStrip } from './AskStatusStrip'
 import { ConsentDialog } from './ConsentDialog'
 import { EmptyState } from './EmptyState'
+import { ScopeMenu } from './ScopeMenu'
 import { ThreadList } from './ThreadList'
 import { getAskSurfaceClasses } from './themeTokens'
 import { useAsk } from './useAsk'
@@ -70,6 +71,9 @@ export function AskPanel({ isImmersive = false }: AskPanelProps) {
     typeof window !== 'undefined' ? window.innerWidth < 640 : false,
   )
   const [contextModalMsg, setContextModalMsg] = useState<ChatMessageRecord | null>(null)
+  const [scopeMenuOpen, setScopeMenuOpen] = useState(false)
+  const [searchOnlyMode, setSearchOnlyMode] = useState(false)
+  const [composerSeed, setComposerSeed] = useState<{ id: number; text: string } | null>(null)
 
   useEffect(() => {
     const onResize = () => setIsMobile(window.innerWidth < 640)
@@ -92,6 +96,11 @@ export function AskPanel({ isImmersive = false }: AskPanelProps) {
         cancelConsent()
         return
       }
+      if (scopeMenuOpen) {
+        e.stopPropagation()
+        setScopeMenuOpen(false)
+        return
+      }
       if (threadListOpen) {
         e.stopPropagation()
         setThreadListOpen(false)
@@ -102,7 +111,15 @@ export function AskPanel({ isImmersive = false }: AskPanelProps) {
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [snap.isOpen, contextModalMsg, pendingConsent, threadListOpen, cancelConsent, setThreadListOpen])
+  }, [
+    snap.isOpen,
+    contextModalMsg,
+    pendingConsent,
+    scopeMenuOpen,
+    threadListOpen,
+    cancelConsent,
+    setThreadListOpen,
+  ])
 
   if (!snap.isOpen) return null
 
@@ -120,64 +137,105 @@ export function AskPanel({ isImmersive = false }: AskPanelProps) {
       : state.scope?.kind === 'upto'
         ? 'Up to here'
         : state.scope?.kind === 'library'
-          ? `${state.scope.documentIds.length} books`
-          : 'This book'
+          ? state.scope.documentIds.length === 1
+            ? '1 book'
+            : `${state.scope.documentIds.length} books`
+          : 'Entire book'
+
+  const showSpoilerBadge =
+    documentId !== null && (state.scope?.kind === 'upto' || spoilerGuard)
+
+  const canChangeScope = Boolean(documentId) || indexStatus.allReadyDocs.length > 1
+
+  const effectiveSearchOnly =
+    searchOnlyMode || (!activeSelection && !settings.models.default)
 
   const panelContent = (
     <div className="relative flex flex-col flex-1 min-h-0">
-      {/* Header */}
-      <div className={`px-4 py-3 border-b shrink-0 ${s.strip}`}>
+      {/* Minimal Header */}
+      <div className={`relative px-4 py-3 border-b shrink-0 ${s.border}`}>
         <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <h2 className="text-sm font-semibold tracking-tight">Ask</h2>
-            <p className="text-[11px] opacity-60 truncate">
-              {bookTitle} · {scopeTitle}
-            </p>
+          <div className="min-w-0 flex-1">
+            <h2 className="text-[13.5px] font-semibold tracking-[-0.015em] truncate">
+              {documentId ? bookTitle : 'Library'}
+            </h2>
+            {canChangeScope ? (
+              <button
+                type="button"
+                onClick={() => setScopeMenuOpen((v) => !v)}
+                className={`mt-0.5 inline-flex items-center gap-1 max-w-full text-[11.5px] transition-colors ${s.muted} hover:text-current`}
+                title="Change what chapters or books Ask searches"
+              >
+                {showSpoilerBadge && <EyeOff size={11} className="shrink-0 opacity-80" />}
+                <span className="truncate">{scopeTitle}</span>
+                <ChevronDown size={11} className="shrink-0 opacity-65" />
+              </button>
+            ) : (
+              <p className={`mt-0.5 text-[11.5px] truncate ${s.muted}`}>
+                Ask anything about what you read
+              </p>
+            )}
           </div>
+
           <div className="flex items-center gap-0.5 shrink-0">
             <button
               type="button"
               onClick={() => setThreadListOpen(!threadListOpen)}
-              className="p-1.5 rounded opacity-60 hover:opacity-100"
+              className={`p-1.5 rounded-lg transition-colors ${s.muted} hover:text-current ${s.rowHover}`}
               aria-label="Conversation history"
-              title="History"
+              title="Conversations"
             >
-              <History size={14} />
+              <History size={15} />
             </button>
             <button
               type="button"
               onClick={newChat}
-              className="p-1.5 rounded opacity-60 hover:opacity-100"
-              aria-label="New chat"
-              title="New chat"
+              className={`p-1.5 rounded-lg transition-colors ${s.muted} hover:text-current ${s.rowHover}`}
+              aria-label="New conversation"
+              title="New conversation"
             >
-              <Plus size={14} />
+              <Plus size={15} />
             </button>
             {onOpenAiSettings && (
               <button
                 type="button"
                 onClick={onOpenAiSettings}
-                className="p-1.5 rounded opacity-60 hover:opacity-100"
+                className={`p-1.5 rounded-lg transition-colors ${s.muted} hover:text-current ${s.rowHover}`}
                 aria-label="AI settings"
                 title="AI & Model settings"
               >
-                <SlidersHorizontal size={14} />
+                <SlidersHorizontal size={15} />
               </button>
             )}
             <button
               type="button"
               onClick={() => askLauncherState.closeAsk()}
-              className="p-1.5 rounded opacity-60 hover:opacity-100"
+              className={`p-1.5 rounded-lg transition-colors ${s.muted} hover:text-current ${s.rowHover}`}
               aria-label="Close Ask"
               title="Close (Esc)"
             >
-              <X size={14} />
+              <X size={15} />
             </button>
           </div>
         </div>
+
+        {scopeMenuOpen && (
+          <ScopeMenu
+            placement="header"
+            documentId={documentId}
+            currentUnitIndex={currentUnitIndex}
+            currentUnitLabel={currentUnitLabel}
+            scope={state.scope}
+            readyDocs={indexStatus.allReadyDocs}
+            spoilerGuard={spoilerGuard}
+            onToggleSpoiler={toggleSpoilerGuard}
+            onSelect={setScope}
+            onClose={() => setScopeMenuOpen(false)}
+          />
+        )}
       </div>
 
-      {/* Status strip */}
+      {/* Status strip (visible only when action or progress is active) */}
       {documentId && (
         <AskStatusStrip
           doc={indexStatus.doc}
@@ -185,14 +243,13 @@ export function AskPanel({ isImmersive = false }: AskPanelProps) {
           effectiveStatus={indexStatus.effectiveStatus}
           isPreparing={indexStatus.isPreparing}
           percent={indexStatus.percent}
-          spoilerGuard={spoilerGuard}
-          onToggleSpoiler={toggleSpoilerGuard}
           onPrepare={() => void indexStatus.prepare()}
           onPause={() => void indexStatus.pause()}
           onResume={() => void indexStatus.resume()}
           onCancel={() => void indexStatus.cancel()}
           onRebuild={() => void indexStatus.rebuild()}
           onEnableOcr={() => void indexStatus.enableOcr()}
+          hideWhenUnprepared={messages.length === 0}
         />
       )}
 
@@ -201,13 +258,26 @@ export function AskPanel({ isImmersive = false }: AskPanelProps) {
         <EmptyState
           bookTitle={bookTitle}
           currentUnitLabel={currentUnitLabel}
+          isLibraryMode={documentId === null}
           isReady={isReady}
-          onAskPrompt={(q) => void askQuestion(q)}
-          onRunBookTask={documentId ? (kind) => void runBookTask(kind) : undefined}
-          onPassageSearch={() => {
+          isPreparing={indexStatus.isPreparing}
+          onAskPrompt={(q) =>
+            effectiveSearchOnly ? void searchPassagesOnly(q) : void askQuestion(q)
+          }
+          onRunBookTask={
+            documentId && !effectiveSearchOnly
+              ? (kind) => void runBookTask(kind)
+              : undefined
+          }
+          onPrefillFind={() => setComposerSeed({ id: Date.now(), text: 'Find passages about ' })}
+          onPassageSearch={() =>
             void searchPassagesOnly(currentUnitLabel || bookTitle)
-          }}
-          onPrepare={documentId && !isReady ? () => void indexStatus.prepare() : undefined}
+          }
+          onPrepare={
+            documentId && !isReady && !indexStatus.isPreparing
+              ? () => void indexStatus.prepare()
+              : undefined
+          }
         />
       ) : (
         <AskMessageList
@@ -233,25 +303,26 @@ export function AskPanel({ isImmersive = false }: AskPanelProps) {
         isStreaming={state.streaming !== null}
         lastUserQuestion={lastUserMsg}
         documentId={documentId}
-        currentUnitIndex={currentUnitIndex}
-        currentUnitLabel={currentUnitLabel}
-        readyDocs={indexStatus.allReadyDocs}
-        scope={state.scope}
         style={state.style}
         settings={settings}
         activeSelection={activeSelection}
+        searchOnlyMode={effectiveSearchOnly}
         focusContext={focusContext}
+        seed={composerSeed}
         onClearFocusContext={() => setFocusContext(null)}
         onSend={(q) => {
-          if (!activeSelection && !settings.models.default) {
+          if (effectiveSearchOnly) {
             void searchPassagesOnly(q)
           } else {
             void askQuestion(q)
           }
         }}
         onStop={stopGenerating}
-        onSelectModel={(pid, mid) => void selectModel(pid, mid)}
-        onSelectScope={setScope}
+        onSelectModel={(pid, mid) => {
+          setSearchOnlyMode(false)
+          void selectModel(pid, mid)
+        }}
+        onSelectSearchOnly={() => setSearchOnlyMode(true)}
         onSelectStyle={setStyle}
         onOpenSettings={onOpenAiSettings}
         autoFocus={!isMobile}
@@ -286,26 +357,26 @@ export function AskPanel({ isImmersive = false }: AskPanelProps) {
         <div
           role="dialog"
           aria-modal="true"
-          className="absolute inset-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-xs"
+          className="absolute inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
         >
           <div className={`w-full max-w-sm rounded-2xl border p-4 space-y-2.5 ${s.panel}`}>
             <div className="flex items-center justify-between">
-              <h3 className="text-xs font-semibold">Context sent for this answer</h3>
+              <h3 className="text-[13px] font-semibold">Passages used for this answer</h3>
               <button
                 type="button"
                 onClick={() => setContextModalMsg(null)}
-                className="p-1 rounded opacity-60 hover:opacity-100"
+                className={`p-1 rounded-lg ${s.muted} hover:text-current`}
               >
-                <X size={13} />
+                <X size={14} />
               </button>
             </div>
-            <div className="max-h-60 overflow-y-auto space-y-2">
+            <div className="max-h-60 overflow-y-auto divide-y divide-current/10">
               {(contextModalMsg.citations ?? []).map((c) => (
-                <div key={c.n} className={`p-2 rounded-lg border text-[11px] ${s.card}`}>
-                  <div className="font-mono opacity-60 mb-0.5">
+                <div key={c.n} className="py-2 first:pt-0 last:pb-0 text-[12px]">
+                  <div className={`text-[11px] font-medium mb-0.5 ${s.muted}`}>
                     [{c.n}] {c.label}
                   </div>
-                  <p className="font-serif italic opacity-85">{c.snippet}</p>
+                  <p className="font-serif italic leading-relaxed opacity-85">{c.snippet}</p>
                 </div>
               ))}
             </div>
@@ -332,13 +403,13 @@ export function AskPanel({ isImmersive = false }: AskPanelProps) {
     <motion.aside
       role="region"
       aria-label="Ask about this book"
-      initial={reduceMotion ? false : { opacity: 0, y: 12, scale: 0.98 }}
+      initial={reduceMotion ? false : { opacity: 0, y: 10, scale: 0.98 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={reduceMotion ? undefined : { opacity: 0, y: 12, scale: 0.98 }}
+      exit={reduceMotion ? undefined : { opacity: 0, y: 10, scale: 0.98 }}
       transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
       className={`fixed right-4 ${
         isImmersive ? 'top-4' : 'top-16'
-      } bottom-20 w-[400px] lg:w-[420px] xl:w-[440px] flex flex-col rounded-2xl border backdrop-blur-xl overflow-hidden z-50 ${s.panel}`}
+      } bottom-20 w-[400px] lg:w-[420px] xl:w-[440px] flex flex-col rounded-2xl border overflow-hidden z-50 ${s.panel}`}
     >
       {panelContent}
     </motion.aside>

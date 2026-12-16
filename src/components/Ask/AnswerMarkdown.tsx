@@ -43,7 +43,7 @@ function renderInlines(
         return (
           <code
             key={key}
-            className="px-1 py-0.5 rounded text-[11.5px] font-mono bg-current/10"
+            className="px-1 py-0.5 rounded text-[12px] font-mono bg-current/[0.08]"
           >
             {node.value}
           </code>
@@ -99,14 +99,14 @@ export function AnswerMarkdown({
     switch (block.type) {
       case 'heading':
         return (
-          <h4 key={idx} className="font-serif text-[15px] font-medium mt-2 mb-1">
+          <h4 key={idx} className="text-[14px] font-semibold tracking-[-0.01em] mt-3 mb-1">
             {renderInlines(block.children, citationsByN, onNavigateCitation, `h-${idx}`)}
             {caret}
           </h4>
         )
       case 'paragraph':
         return (
-          <p key={idx} className="text-[15px] sm:text-[13px] leading-relaxed">
+          <p key={idx} className="text-[14.5px] sm:text-[13.5px] leading-[1.65]">
             {renderInlines(block.children, citationsByN, onNavigateCitation, `p-${idx}`)}
             {caret}
           </p>
@@ -116,7 +116,7 @@ export function AnswerMarkdown({
         return (
           <Tag
             key={idx}
-            className={`text-[15px] sm:text-[13px] leading-relaxed pl-4 space-y-1 ${
+            className={`text-[14.5px] sm:text-[13.5px] leading-[1.65] pl-4 space-y-1.5 ${
               block.ordered ? 'list-decimal' : 'list-disc'
             }`}
           >
@@ -133,7 +133,7 @@ export function AnswerMarkdown({
         return (
           <blockquote
             key={idx}
-            className="border-l-2 border-current/20 pl-3 font-serif italic text-[13px] opacity-85 space-y-1.5"
+            className={`border-l-2 border-current/20 pl-3 font-serif italic text-[13.5px] leading-relaxed space-y-1.5 ${s.muted}`}
           >
             {block.children.map((child, j) =>
               renderBlock(child, j, isLast && j === block.children.length - 1),
@@ -144,7 +144,7 @@ export function AnswerMarkdown({
         return (
           <pre
             key={idx}
-            className={`p-2.5 rounded-lg border text-[11.5px] font-mono overflow-x-auto ${s.card}`}
+            className={`p-3 rounded-lg border text-[12px] font-mono overflow-x-auto ${s.card}`}
           >
             <code>{block.value}</code>
             {caret}

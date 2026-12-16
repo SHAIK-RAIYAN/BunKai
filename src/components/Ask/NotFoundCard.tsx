@@ -20,33 +20,41 @@ export function NotFoundCard({
   const s = getAskSurfaceClasses(currentTheme)
 
   return (
-    <div className={`rounded-xl border p-3.5 space-y-2.5 ${s.card}`}>
-      <p className="text-[13px] font-medium">I couldn&apos;t find this in the book.</p>
-      {detail && <p className="text-[12px] opacity-75 leading-relaxed">{detail}</p>}
+    <div className="space-y-3">
+      <div className="space-y-1">
+        <p className="text-[13.5px] font-medium">
+          No clear answer found in these passages.
+        </p>
+        {detail && (
+          <p className={`text-[12.5px] leading-relaxed ${s.muted}`}>{detail}</p>
+        )}
+      </div>
 
       {closestPassages.length > 0 && (
-        <div className="space-y-1.5 pt-1">
-          <div className="text-[10px] font-mono uppercase tracking-wider opacity-40">
+        <div className={`border-t pt-2 space-y-1 ${s.border}`}>
+          <div className={`px-2.5 text-[11px] font-medium ${s.faint}`}>
             Closest passages
           </div>
-          {closestPassages.slice(0, 3).map((c) => (
-            <SourceCard
-              key={`${c.n}-${c.chunkOrdinal}`}
-              citation={c}
-              onNavigate={onNavigateCitation}
-            />
-          ))}
+          <div className="divide-y divide-current/[0.06]">
+            {closestPassages.slice(0, 3).map((c) => (
+              <SourceCard
+                key={`${c.n}-${c.chunkOrdinal}`}
+                citation={c}
+                onNavigate={onNavigateCitation}
+              />
+            ))}
+          </div>
         </div>
       )}
 
       {onRephrase && (
-        <div className="flex flex-wrap gap-1.5 pt-1">
+        <div className="flex flex-wrap gap-1.5">
           {['Summarize key names', 'Try broader keywords'].map((chip) => (
             <button
               key={chip}
               type="button"
               onClick={() => onRephrase(chip)}
-              className={`px-2.5 py-1 rounded-full text-[11px] transition-colors ${s.pillIdle}`}
+              className={`px-2.5 py-1 rounded-full text-[11.5px] transition-colors ${s.pillIdle}`}
             >
               {chip}
             </button>

@@ -22,14 +22,14 @@ export function ErrorCard({
   const isOffline = code === 'OFFLINE' || code === 'CORS_OR_NETWORK'
 
   return (
-    <div className={`rounded-xl border p-3.5 space-y-2.5 border-rose-500/30 bg-rose-500/5`}>
-      <div className="flex items-start gap-2 text-rose-500">
+    <div className="rounded-xl border border-rose-500/25 bg-rose-500/[0.04] p-3.5 space-y-2.5">
+      <div className="flex items-start gap-2">
         {isOffline ? (
-          <WifiOff size={15} className="shrink-0 mt-0.5" />
+          <WifiOff size={14} className="shrink-0 mt-0.5 text-rose-500" />
         ) : (
-          <TriangleAlert size={15} className="shrink-0 mt-0.5" />
+          <TriangleAlert size={14} className="shrink-0 mt-0.5 text-rose-500" />
         )}
-        <p className="text-[12.5px] leading-snug text-current">{message}</p>
+        <p className="text-[12.5px] leading-relaxed">{message}</p>
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5">
@@ -37,29 +37,29 @@ export function ErrorCard({
           <button
             type="button"
             onClick={onRetry}
-            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium ${s.pillIdle}`}
+            className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg text-[11.5px] font-medium transition-colors ${s.pillIdle}`}
           >
             <RotateCcw size={11} />
-            Retry
+            <span>Try again</span>
           </button>
         )}
         {onOpenSettings && (
           <button
             type="button"
             onClick={onOpenSettings}
-            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium ${s.pillIdle}`}
+            className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg text-[11.5px] font-medium transition-colors ${s.pillIdle}`}
           >
             <SlidersHorizontal size={11} />
-            AI Settings
+            <span>AI Settings</span>
           </button>
         )}
         {onSearchPassages && (
           <button
             type="button"
             onClick={onSearchPassages}
-            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium ${s.pillIdle}`}
+            className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg text-[11.5px] font-medium transition-colors ${s.pillIdle}`}
           >
-            Find passages instead
+            <span>Search passages instead</span>
           </button>
         )}
       </div>

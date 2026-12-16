@@ -17,18 +17,17 @@ export function ConsentDialog({ pending, onConfirm, onCancel }: ConsentDialogPro
       role="dialog"
       aria-modal="true"
       aria-labelledby="ask-consent-title"
-      className="absolute inset-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-xs"
+      className="absolute inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
     >
       <div className={`w-full max-w-sm rounded-2xl border p-4 space-y-3 ${s.panel}`}>
-        <h3 id="ask-consent-title" className="text-sm font-semibold tracking-tight">
-          Send excerpts to {pending.displayName}?
+        <h3 id="ask-consent-title" className="text-[14px] font-semibold tracking-[-0.015em]">
+          Send short excerpts to {pending.displayName}?
         </h3>
-        <p className="text-xs leading-relaxed opacity-80">
-          To answer your question, BunKai will send your question and a few short
-          matching passages (not the whole book) directly from your browser to{' '}
-          {pending.displayName}. Your API key stays on this device.
+        <p className={`text-[12.5px] leading-relaxed ${s.muted}`}>
+          Only your question and a few relevant passages are sent directly from your
+          browser. Your full book and API key stay on this device.
         </p>
-        <p className={`text-[11px] p-2.5 rounded-lg border opacity-85 ${s.card}`}>
+        <p className={`text-[11.5px] leading-relaxed px-3 py-2 rounded-lg border ${s.card} ${s.muted}`}>
           {pending.privacyNote}
         </p>
         {pending.termsUrl && (
@@ -36,25 +35,25 @@ export function ConsentDialog({ pending, onConfirm, onCancel }: ConsentDialogPro
             href={pending.termsUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-block text-[11px] underline opacity-70 hover:opacity-100"
+            className={`inline-block text-[11px] underline underline-offset-2 ${s.muted} hover:text-current`}
           >
-            Provider terms & privacy
+            Provider terms &amp; privacy
           </a>
         )}
         <div className="flex items-center justify-end gap-2 pt-1">
           <button
             type="button"
             onClick={onCancel}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium ${s.pillIdle}`}
+            className={`h-8 px-3 rounded-lg text-[12px] font-medium transition-colors ${s.pillIdle}`}
           >
             Cancel
           </button>
           <button
             type="button"
             onClick={onConfirm}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium ${s.primaryBtn}`}
+            className={`h-8 px-3.5 rounded-lg text-[12px] font-medium transition-transform active:scale-[0.97] ${s.primaryBtn}`}
           >
-            Continue with {pending.displayName}
+            Continue
           </button>
         </div>
       </div>

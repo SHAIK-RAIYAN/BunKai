@@ -1,4 +1,4 @@
-import { Eye, EyeOff } from 'lucide-react'
+import { useState } from 'react'
 import { useTheme } from '../../context/ThemeContext'
 import type { IngestProgressSnapshot } from '../../rag/ingest/ingestController'
 import type { RagDocRecord } from '../../rag/types'
@@ -11,20 +11,21 @@ interface AskStatusStripProps {
   effectiveStatus: string
   isPreparing: boolean
   percent: number
-  spoilerGuard: boolean
-  onToggleSpoiler: () => void
+  spoilerGuard?: boolean
+  onToggleSpoiler?: () => void
   onPrepare: () => void
   onPause: () => void
   onResume: () => void
   onCancel: () => void
   onRebuild: () => void
   onEnableOcr?: () => void
+  hideWhenUnprepared?: boolean
 }
 
 const STAGE_LABEL: Record<string, string> = {
   extracting: 'Reading chapters',
-  chunking: 'Structuring passages',
-  embedding: 'Understanding passages',
+  chunking: 'Organizing passages',
+  embedding: 'Indexing locally',
   saving: 'Saving',
 }
 
@@ -34,47 +35,62 @@ export function AskStatusStrip({
   effectiveStatus,
   isPreparing,
   percent,
-  spoilerGuard,
-  onToggleSpoiler,
   onPrepare,
   onPause,
   onResume,
   onCancel,
   onRebuild,
   onEnableOcr,
+  hideWhenUnprepared = false,
 }: AskStatusStripProps) {
   const { currentTheme } = useTheme()
   const s = getAskSurfaceClasses(currentTheme)
+  const [showDetails, setShowDetails] = useState(false)
+
+  const needsOcrNotice =
+    !isPreparing &&
+    effectiveStatus === 'ready' &&
+    Boolean(doc && doc.scannedPages.length > 0 && doc.ocrPages.length === 0 && onEnableOcr)
+
+  // Stay invisible when the book is ready and needs no user action.
+  if (!isPreparing && effectiveStatus === 'ready' && !needsOcrNotice) {
+    return null
+  }
+  if (!isPreparing && effectiveStatus === 'none' && hideWhenUnprepared) {
+    return null
+  }
 
   return (
-    <div className={`relative px-4 py-2 text-[11px] border-b ${s.strip}`}>
+    <div className={`relative px-4 py-2 text-[12px] border-b ${s.strip}`}>
       <div className="flex items-center justify-between gap-2">
         {isPreparing && (
           <>
-            <span className="flex items-center gap-1.5 truncate">
-              <span className="h-2 w-2 rounded-full bg-current opacity-60 animate-pulse" />
-              <span className="truncate">
-                Preparing…{' '}
-                <span className="font-mono tabular-nums">
+            <button
+              type="button"
+              onClick={() => setShowDetails((v) => !v)}
+              className="flex items-center gap-2 min-w-0 text-left"
+              title="Toggle indexing details"
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-current opacity-70 animate-pulse shrink-0" />
+              <span className="truncate font-medium">
+                Preparing your book{' '}
+                <span className={`font-mono text-[11px] tabular-nums ${s.muted}`}>
                   <DynamicNumber value={percent} suffix="%" />
                 </span>
-                {snapshot?.stage && STAGE_LABEL[snapshot.stage]
-                  ? ` · ${STAGE_LABEL[snapshot.stage]}`
-                  : ''}
               </span>
-            </span>
-            <span className="flex items-center gap-2 shrink-0">
+            </button>
+            <span className="flex items-center gap-2.5 shrink-0 text-[11px]">
               <button
                 type="button"
                 onClick={onPause}
-                className="opacity-70 hover:opacity-100 underline-offset-2 hover:underline"
+                className={`${s.muted} hover:text-current transition-colors`}
               >
                 Pause
               </button>
               <button
                 type="button"
                 onClick={onCancel}
-                className="opacity-70 hover:opacity-100 text-rose-500"
+                className={`${s.faint} hover:text-rose-500 transition-colors`}
               >
                 Cancel
               </button>
@@ -84,13 +100,13 @@ export function AskStatusStrip({
 
         {!isPreparing && effectiveStatus === 'paused' && (
           <>
-            <span className="truncate opacity-80">
-              ◑ Paused at <span className="font-mono tabular-nums">{percent}%</span>
+            <span className={`truncate ${s.muted}`}>
+              Preparation paused · <span className="font-mono tabular-nums">{percent}%</span>
             </span>
             <button
               type="button"
               onClick={onResume}
-              className={`h-7 px-3 text-[11px] font-medium rounded-lg ${s.primaryBtn}`}
+              className={`h-7 px-3 text-[11px] font-medium rounded-lg shrink-0 active:scale-[0.96] ${s.primaryBtn}`}
             >
               Resume
             </button>
@@ -99,92 +115,75 @@ export function AskStatusStrip({
 
         {!isPreparing && effectiveStatus === 'outdated' && (
           <>
-            <span className="truncate text-amber-500">▲ Index outdated</span>
+            <span className="truncate text-amber-600 dark:text-amber-400">
+              Book index needs an update
+            </span>
             <button
               type="button"
               onClick={onRebuild}
-              className={`h-7 px-3 text-[11px] font-medium rounded-lg ${s.primaryBtn}`}
+              className={`h-7 px-3 text-[11px] font-medium rounded-lg shrink-0 active:scale-[0.96] ${s.primaryBtn}`}
             >
-              Rebuild
+              Update
             </button>
           </>
         )}
 
         {!isPreparing && effectiveStatus === 'failed' && (
           <>
-            <span className="truncate text-rose-500">
-              ✕ Preparation failed
+            <span className="truncate text-rose-600 dark:text-rose-400">
+              Something went wrong preparing this book
             </span>
             <button
               type="button"
               onClick={onPrepare}
-              className={`h-7 px-3 text-[11px] font-medium rounded-lg ${s.primaryBtn}`}
+              className={`h-7 px-3 text-[11px] font-medium rounded-lg shrink-0 active:scale-[0.96] ${s.primaryBtn}`}
             >
-              Retry
+              Try again
             </button>
           </>
         )}
 
-        {!isPreparing && effectiveStatus === 'ready' && (
+        {!isPreparing && needsOcrNotice && doc && onEnableOcr && (
           <>
-            <span className="flex items-center gap-1.5 truncate">
-              <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0" />
-              <span className="truncate">
-                Ready ·{' '}
-                <span className="font-mono tabular-nums">
-                  {(doc?.chunkCount ?? 0).toLocaleString()}
-                </span>{' '}
-                passages
-                {doc && doc.scannedPages.length > 0 && doc.ocrPages.length === 0
-                  ? ` · ${doc.scannedPages.length} scanned skipped`
-                  : ''}
-              </span>
+            <span className={`truncate text-[11px] ${s.muted}`}>
+              {doc.scannedPages.length} scanned page
+              {doc.scannedPages.length === 1 ? '' : 's'} not searchable yet
             </span>
-
-            <div className="flex items-center gap-1.5 shrink-0">
-              {doc && doc.scannedPages.length > 0 && doc.ocrPages.length === 0 && onEnableOcr && (
-                <button
-                  type="button"
-                  onClick={onEnableOcr}
-                  className={`h-6 px-2 text-[10px] font-medium rounded-lg ${s.primaryBtn}`}
-                >
-                  Enable OCR
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={onToggleSpoiler}
-                aria-pressed={spoilerGuard}
-                title="Only use passages up to your current reading position"
-                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium transition-colors shrink-0 ${
-                  spoilerGuard ? s.pillSelected : s.pillIdle
-                }`}
-              >
-                {spoilerGuard ? <EyeOff size={11} /> : <Eye size={11} />}
-                <span>{spoilerGuard ? 'Spoilers off' : 'Spoilers on'}</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={onEnableOcr}
+              className={`h-6 px-2.5 text-[11px] font-medium rounded-md shrink-0 transition-colors ${s.pillIdle}`}
+            >
+              Read text (OCR)
+            </button>
           </>
         )}
 
-        {!isPreparing && effectiveStatus === 'none' && (
+        {!isPreparing && effectiveStatus === 'none' && !hideWhenUnprepared && (
           <>
-            <span className="truncate opacity-75">
-              ○ Not prepared for questions
+            <span className={`truncate ${s.muted}`}>
+              This book isn&apos;t prepared yet
             </span>
             <button
               type="button"
               onClick={onPrepare}
-              className={`h-7 px-3 text-[11px] font-medium rounded-lg shrink-0 active:scale-[0.97] ${s.primaryBtn}`}
+              className={`h-7 px-3 text-[11px] font-medium rounded-lg shrink-0 active:scale-[0.96] ${s.primaryBtn}`}
             >
-              Prepare
+              Prepare book
             </button>
           </>
         )}
       </div>
 
+      {isPreparing && showDetails && snapshot?.stage && (
+        <div className={`mt-1 text-[11px] ${s.faint}`}>
+          {STAGE_LABEL[snapshot.stage] ?? snapshot.stage}
+          {snapshot.total > 0 ? ` · ${snapshot.done}/${snapshot.total}` : ''}
+        </div>
+      )}
+
       {isPreparing && (
-        <div className="absolute inset-x-0 bottom-0 h-0.5 bg-current/10">
+        <div className="absolute inset-x-0 bottom-0 h-[2px] bg-current/10">
           <div
             className={`h-full transition-[width] duration-200 ${
               s.isLight ? 'bg-zinc-900' : 'bg-white'

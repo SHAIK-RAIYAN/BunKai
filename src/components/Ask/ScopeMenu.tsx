@@ -1,5 +1,5 @@
-import { Check } from 'lucide-react'
-import { useEffect } from 'react'
+import { Check, EyeOff } from 'lucide-react'
+import { useEffect, useRef } from 'react'
 import { useTheme } from '../../context/ThemeContext'
 import type { AskScope, RagDocRecord } from '../../rag/types'
 import { getAskSurfaceClasses } from './themeTokens'
@@ -10,8 +10,11 @@ interface ScopeMenuProps {
   currentUnitLabel: string | null
   scope: AskScope | null
   readyDocs: RagDocRecord[]
+  spoilerGuard?: boolean
+  onToggleSpoiler?: () => void
   onSelect: (scope: AskScope) => void
   onClose: () => void
+  placement?: 'header' | 'composer'
 }
 
 export function ScopeMenu({
@@ -20,11 +23,15 @@ export function ScopeMenu({
   currentUnitLabel,
   scope,
   readyDocs,
+  spoilerGuard = false,
+  onToggleSpoiler,
   onSelect,
   onClose,
+  placement = 'header',
 }: ScopeMenuProps) {
   const { currentTheme } = useTheme()
   const s = getAskSurfaceClasses(currentTheme)
+  const menuRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -33,8 +40,17 @@ export function ScopeMenu({
         onClose()
       }
     }
+    const onPointerDown = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        onClose()
+      }
+    }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    window.addEventListener('mousedown', onPointerDown)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('mousedown', onPointerDown)
+    }
   }, [onClose])
 
   const selectedDocIds =
@@ -53,11 +69,17 @@ export function ScopeMenu({
     }
   }
 
+  const posClass =
+    placement === 'header'
+      ? 'top-full left-4 mt-1'
+      : 'bottom-full left-0 mb-2'
+
   return (
     <div
+      ref={menuRef}
       role="menu"
-      aria-label="Search scope"
-      className={`absolute bottom-full left-0 mb-2 w-64 rounded-xl border p-2 backdrop-blur-xl z-40 space-y-1 ${s.panel}`}
+      aria-label="Reading scope"
+      className={`absolute ${posClass} w-64 rounded-xl border p-1.5 z-40 space-y-0.5 ${s.popover}`}
     >
       {documentId && (
         <>
@@ -69,9 +91,9 @@ export function ScopeMenu({
               onSelect({ kind: 'book', documentId })
               onClose()
             }}
-            className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs ${s.rowHover}`}
+            className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-[12px] text-left transition-colors ${s.rowHover}`}
           >
-            <span>This book</span>
+            <span>Entire book</span>
             {scope?.kind === 'book' && <Check size={13} />}
           </button>
 
@@ -89,12 +111,15 @@ export function ScopeMenu({
                 })
                 onClose()
               }}
-              className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs ${s.rowHover}`}
+              className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-[12px] text-left transition-colors ${s.rowHover}`}
             >
-              <span className="truncate">
-                This chapter{currentUnitLabel ? ` (${currentUnitLabel})` : ''}
-              </span>
-              {scope?.kind === 'chapter' && <Check size={13} />}
+              <div className="min-w-0">
+                <div>This chapter</div>
+                {currentUnitLabel && (
+                  <div className={`text-[11px] truncate ${s.faint}`}>{currentUnitLabel}</div>
+                )}
+              </div>
+              {scope?.kind === 'chapter' && <Check size={13} className="shrink-0" />}
             </button>
           )}
 
@@ -112,19 +137,46 @@ export function ScopeMenu({
                 })
                 onClose()
               }}
-              className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs ${s.rowHover}`}
+              className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-[12px] text-left transition-colors ${s.rowHover}`}
             >
-              <span>Up to my position (no spoilers)</span>
-              {scope?.kind === 'upto' && <Check size={13} />}
+              <div className="min-w-0">
+                <div>Up to where I&apos;ve read</div>
+                <div className={`text-[11px] ${s.faint}`}>Avoids later spoilers</div>
+              </div>
+              {scope?.kind === 'upto' && <Check size={13} className="shrink-0" />}
             </button>
+          )}
+
+          {scope?.kind === 'book' && onToggleSpoiler && (
+            <div className={`pt-1 mt-1 border-t ${s.border}`}>
+              <button
+                type="button"
+                role="menuitemcheckbox"
+                aria-checked={spoilerGuard}
+                onClick={onToggleSpoiler}
+                className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-[12px] text-left transition-colors ${s.rowHover}`}
+              >
+                <span className="flex items-center gap-1.5">
+                  <EyeOff size={12} className="opacity-70" />
+                  <span>Hide later spoilers</span>
+                </span>
+                <span
+                  className={`text-[11px] font-medium ${
+                    spoilerGuard ? 'text-emerald-600 dark:text-emerald-400' : s.faint
+                  }`}
+                >
+                  {spoilerGuard ? 'On' : 'Off'}
+                </span>
+              </button>
+            </div>
           )}
         </>
       )}
 
       {readyDocs.length > 1 && (
         <div className={`pt-1.5 mt-1 border-t ${s.border}`}>
-          <div className="px-2 py-1 text-[10px] font-mono uppercase tracking-wider opacity-40">
-            Selected books (max 10)
+          <div className={`px-2.5 py-1 text-[11px] ${s.faint}`}>
+            Include other books
           </div>
           <div className="max-h-36 overflow-y-auto space-y-0.5">
             {readyDocs.map((d) => {
@@ -135,7 +187,7 @@ export function ScopeMenu({
                   key={d.documentId}
                   type="button"
                   onClick={() => toggleLibraryDoc(d.documentId)}
-                  className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs text-left ${s.rowHover}`}
+                  className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-[12px] text-left transition-colors ${s.rowHover}`}
                 >
                   <span className="truncate">{d.title}</span>
                   {checked && <Check size={12} className="shrink-0" />}

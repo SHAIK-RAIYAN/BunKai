@@ -40,7 +40,7 @@ export function AskMessageList({
     const el = containerRef.current
     if (!el) return
     const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight
-    if (distFromBottom < 120) {
+    if (distFromBottom < 140) {
       el.scrollTop = el.scrollHeight
     }
   }, [messages.length, streaming?.rawText, error])
@@ -62,14 +62,14 @@ export function AskMessageList({
       role="log"
       aria-live="polite"
       aria-relevant="additions"
-      className="flex-1 overflow-y-auto px-4 py-4 space-y-5 select-text"
+      className="flex-1 overflow-y-auto px-4 py-4 space-y-6 select-text"
     >
       {messages.map((msg) => (
         <motion.div
           key={msg.id}
           initial={reduceMotion ? false : { opacity: 0, y: 4 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.16 }}
+          transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
         >
           <AskMessage
             message={msg}
@@ -87,16 +87,16 @@ export function AskMessageList({
 
       {streaming && (
         <div className="space-y-2">
-          <div className="text-[10px] font-mono uppercase tracking-wider opacity-45">
-            {streaming.phase === 'rewriting'
-              ? 'Understanding follow-up…'
-              : streaming.phase === 'searching'
-                ? 'Searching passages…'
-                : 'ANSWER'}
-          </div>
+          {streaming.phase !== 'generating' && (
+            <div className="text-[12px] opacity-55">
+              {streaming.phase === 'rewriting'
+                ? 'Understanding follow-up…'
+                : 'Searching book…'}
+            </div>
+          )}
 
           {streaming.fallbackNotice && (
-            <p className="text-[11px] text-amber-500">{streaming.fallbackNotice}</p>
+            <p className="text-[11.5px] text-amber-500">{streaming.fallbackNotice}</p>
           )}
 
           {streaming.phase === 'generating' && (
