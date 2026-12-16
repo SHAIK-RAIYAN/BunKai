@@ -1,7 +1,12 @@
+import { useState, lazy, Suspense } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
 import { useTheme } from '../../context/ThemeContext'
 import { DynamicNumber } from './DynamicNumber'
 import { AnimatedCloseIcon } from './Icons'
+
+const LazyAiSettingsSheet = lazy(() =>
+  import('../Ask/AiSettingsSheet').then((m) => ({ default: m.AiSettingsSheet })),
+)
 
 interface SettingsPanelProps {
   isOpen: boolean
@@ -22,6 +27,7 @@ export function SettingsPanel({
   isImmersive = false,
   onToggleImmersive,
 }: SettingsPanelProps) {
+  const [aiSettingsOpen, setAiSettingsOpen] = useState(false)
   const {
     currentTheme,
     setCurrentTheme,
@@ -367,8 +373,136 @@ export function SettingsPanel({
                 />
               </div>
 
+              {/* AI & Models Row */}
+              <div className="mb-4 pt-3 border-t border-white/10 flex items-center justify-between">
+                <div>
+                  <div className="text-xs font-medium opacity-85">AI &amp; Models</div>
+                  <div className="text-[10px] opacity-50">Providers, keys, indexing &amp; storage</div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setAiSettingsOpen(true)}
+                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-colors ${
+                    isLight
+                      ? 'bg-zinc-900 text-white hover:bg-black'
+                      : 'bg-white/15 text-white hover:bg-white/25'
+                  }`}
+                >
+                  Open AI settings
+                </button>
+              </div>
+
               {/* Actions Footer */}
               <div className="pt-4 border-t border-white/10 flex flex-col gap-2">
+                {import.meta.env.DEV &&
+                  typeof window !== 'undefined' &&
+                  new URLSearchParams(window.location.search).get('ragdebug') === '1' && (
+                    <div className="flex flex-col gap-1.5">
+                      <button
+                        onClick={async () => {
+                          const win = window as Window & {
+                            __bunkaiActiveDoc?: { documentMeta: import('../../types').DocumentMetadata; fileBlob: Blob }
+                          }
+                          const active = win.__bunkaiActiveDoc
+                          if (!active) {
+                            console.warn('[RAG Debug] Open a book first.')
+                            return
+                          }
+                          const t0 = performance.now()
+                          const { chunkBookUnits } = await import('../../rag/ingest/chunker.ts')
+                          if (active.documentMeta.format === 'epub') {
+                            const { extractEpubUnits } = await import('../../rag/ingest/epubExtractor.ts')
+                            const res = await extractEpubUnits(active.documentMeta, active.fileBlob)
+                            const chunked = chunkBookUnits(active.documentMeta.id, res.title, 'epub', res.units)
+                            console.log('[RAG Debug EPUB]', {
+                              ms: Math.round(performance.now() - t0),
+                              units: res.units.length,
+                              skippedUnits: res.skippedUnits,
+                              chunks: chunked.chunks.length,
+                              parents: chunked.parents.length,
+                              totalChars: chunked.totalChars,
+                              first5: chunked.chunks.slice(0, 5),
+                            })
+                          } else {
+                            const { extractPdfUnits } = await import('../../rag/ingest/pdfExtractor.ts')
+                            const res = await extractPdfUnits(active.documentMeta, active.fileBlob)
+                            const chunked = chunkBookUnits(active.documentMeta.id, res.title, 'pdf', res.units)
+                            console.log('[RAG Debug PDF]', {
+                              ms: Math.round(performance.now() - t0),
+                              units: res.units.length,
+                              scannedPages: res.scannedPages,
+                              skippedUnits: res.skippedUnits,
+                              chunks: chunked.chunks.length,
+                              parents: chunked.parents.length,
+                              totalChars: chunked.totalChars,
+                              first5: chunked.chunks.slice(0, 5),
+                            })
+                          }
+                        }}
+                        className="w-full py-2 rounded-lg text-xs font-mono text-center border border-emerald-500/30 text-emerald-500 hover:bg-emerald-500/10 transition-colors"
+                      >
+                        Extract (debug)
+                      </button>
+
+                      <button
+                        onClick={async () => {
+                          const win = window as Window & {
+                            __bunkaiActiveDoc?: { documentMeta: import('../../types').DocumentMetadata }
+                          }
+                          const active = win.__bunkaiActiveDoc
+                          if (!active) {
+                            console.warn('[RAG Debug] Open a book first.')
+                            return
+                          }
+                          const t0 = performance.now()
+                          const { ingestController } = await import('../../rag/ingest/ingestController.ts')
+                          const unsub = ingestController.subscribe((snap) => {
+                            if (snap.documentId === active.documentMeta.id) {
+                              console.log('[RAG Prepare Progress]', snap)
+                            }
+                          })
+                          try {
+                            await ingestController.prepare(active.documentMeta.id)
+                            const doc = await ingestController.getStatus(active.documentMeta.id)
+                            console.log('[RAG Prepare Done]', { ms: Math.round(performance.now() - t0), doc })
+                          } finally {
+                            unsub()
+                          }
+                        }}
+                        className="w-full py-2 rounded-lg text-xs font-mono text-center border border-sky-500/30 text-sky-400 hover:bg-sky-500/10 transition-colors"
+                      >
+                        Prepare (debug)
+                      </button>
+
+                      <button
+                        onClick={async () => {
+                          const win = window as Window & {
+                            __bunkaiActiveDoc?: { documentMeta: import('../../types').DocumentMetadata }
+                          }
+                          const active = win.__bunkaiActiveDoc
+                          if (!active) {
+                            console.warn('[RAG Debug] Open a book first.')
+                            return
+                          }
+                          const query = window.prompt('RAG Search (debug) query:')
+                          if (!query?.trim()) return
+                          const { engineClient } = await import('../../rag/engine/engineClient.ts')
+                          const res = await engineClient.withEngine((eng) =>
+                            eng.search({
+                              query: query.trim(),
+                              documentIds: [active.documentMeta.id],
+                              k: 8,
+                            }),
+                          )
+                          console.log('[RAG Search Debug]', res)
+                        }}
+                        className="w-full py-2 rounded-lg text-xs font-mono text-center border border-amber-500/30 text-amber-400 hover:bg-amber-500/10 transition-colors"
+                      >
+                        Search (debug)
+                      </button>
+                    </div>
+                  )}
+
                 {onReturnToLibrary && (
                   <button
                     onClick={() => {
@@ -384,6 +518,14 @@ export function SettingsPanel({
             </div>
           </motion.div>
         </>
+      )}
+      {aiSettingsOpen && (
+        <Suspense fallback={null}>
+          <LazyAiSettingsSheet
+            isOpen={aiSettingsOpen}
+            onClose={() => setAiSettingsOpen(false)}
+          />
+        </Suspense>
       )}
     </AnimatePresence>
   )

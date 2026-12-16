@@ -1,0 +1,18 @@
+{
+  "twoColumnItems": [
+    { "str": "Left first line", "transform": [12, 0, 0, 12, 50, 700], "width": 80, "height": 12, "fontName": "g_font_1", "hasEOL": true },
+    { "str": "Right first line", "transform": [12, 0, 0, 12, 330, 700], "width": 80, "height": 12, "fontName": "g_font_1", "hasEOL": true },
+    { "str": "Left second line", "transform": [12, 0, 0, 12, 50, 684], "width": 80, "height": 12, "fontName": "g_font_1", "hasEOL": true },
+    { "str": "Right second line", "transform": [12, 0, 0, 12, 330, 684], "width": 80, "height": 12, "fontName": "g_font_1", "hasEOL": true },
+    { "str": "Left third line", "transform": [12, 0, 0, 12, 50, 668], "width": 80, "height": 12, "fontName": "g_font_1", "hasEOL": true },
+    { "str": "Right third line", "transform": [12, 0, 0, 12, 330, 668], "width": 80, "height": 12, "fontName": "g_font_1", "hasEOL": true }
+  ],
+  "structuredItems": [
+    { "str": "Chapter Title", "transform": [20, 0, 0, 20, 60, 720], "width": 120, "height": 20, "fontName": "Helvetica-Bold", "hasEOL": true },
+    { "str": "This is an extraor-", "transform": [12, 0, 0, 12, 60, 680], "width": 100, "height": 12, "fontName": "Helvetica", "hasEOL": true },
+    { "str": "dinary paragraph.", "transform": [12, 0, 0, 12, 60, 664], "width": 95, "height": 12, "fontName": "Helvetica", "hasEOL": true },
+    { "str": "• First bullet item", "transform": [12, 0, 0, 12, 60, 630], "width": 110, "height": 12, "fontName": "Helvetica", "hasEOL": true },
+    { "str": "const x = 1;", "transform": [10, 0, 0, 10, 60, 590], "width": 80, "height": 10, "fontName": "CourierNew", "hasEOL": true },
+    { "str": "const y = 2;", "transform": [10, 0, 0, 10, 60, 576], "width": 80, "height": 10, "fontName": "CourierNew", "hasEOL": true }
+  ]
+}

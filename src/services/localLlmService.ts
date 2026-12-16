@@ -9,12 +9,8 @@
  * - Strict reading-lexicon guardrails and validated JSON schema.
  */
 
-import {
-  CreateWebWorkerMLCEngine,
-  hasModelInCache,
-  type WebWorkerMLCEngine,
-  type InitProgressReport,
-} from '@mlc-ai/web-llm'
+import { type WebWorkerMLCEngine } from '@mlc-ai/web-llm'
+import { localEngineManager } from './localEngineManager.ts'
 
 export interface ModelInitProgress {
   text: string
@@ -41,10 +37,7 @@ export interface SentenceExplanationResult {
 export const DEFAULT_MODEL_ID = 'Llama-3.2-1B-Instruct-q4f16_1-MLC'
 export const COMPACT_MODEL_ID = 'SmolLM2-360M-Instruct-q4f16_1-MLC'
 
-let engineInstance: WebWorkerMLCEngine | null = null
-let workerInstance: Worker | null = null
 let activeModelId: string = COMPACT_MODEL_ID
-let initPromise: Promise<WebWorkerMLCEngine> | null = null
 
 // In-memory cache for fast repeat sentence/context explanations
 const sentenceCache = new Map<string, SentenceExplanationResult>()
@@ -54,9 +47,11 @@ const sentenceCache = new Map<string, SentenceExplanationResult>()
  * otherwise uses COMPACT_MODEL_ID (~200MB, 3-4x faster download & inference).
  */
 export async function resolvePreferredModelId(): Promise<string> {
-  if (engineInstance) return activeModelId
+  if (localEngineManager.isReady()) {
+    return localEngineManager.getActiveModelId() ?? activeModelId
+  }
   try {
-    if (await hasModelInCache(DEFAULT_MODEL_ID)) {
+    if (await localEngineManager.isCached(DEFAULT_MODEL_ID)) {
       return DEFAULT_MODEL_ID
     }
   } catch {
@@ -69,53 +64,28 @@ export async function resolvePreferredModelId(): Promise<string> {
  * Checks whether the browser and hardware support WebGPU.
  */
 export async function checkWebGPUSupport(): Promise<{ supported: boolean; reason?: string }> {
-  if (typeof navigator === 'undefined' || !navigator.gpu) {
-    return {
-      supported: false,
-      reason: 'WebGPU is not supported in this browser. Please use Chrome 113+, Edge 113+, or Safari 18+ to run local AI.',
-    }
-  }
-
-  try {
-    const adapter = await navigator.gpu.requestAdapter()
-    if (!adapter) {
-      return {
-        supported: false,
-        reason: 'No compatible WebGPU graphics adapter found on your hardware.',
-      }
-    }
-    return { supported: true }
-  } catch (err) {
-    return {
-      supported: false,
-      reason: 'Could not access WebGPU hardware adapter.',
-    }
-  }
+  return localEngineManager.checkWebGPUSupport()
 }
 
 /**
  * Checks if the model weights are already cached locally in browser Cache API.
  */
 export async function isModelCached(modelId: string = DEFAULT_MODEL_ID): Promise<boolean> {
-  try {
-    return await hasModelInCache(modelId)
-  } catch {
-    return false
-  }
+  return localEngineManager.isCached(modelId)
 }
 
 /**
  * Returns whether the engine is currently loaded and ready for immediate inference.
  */
 export function isEngineReady(): boolean {
-  return engineInstance !== null
+  return localEngineManager.isReady()
 }
 
 /**
  * Returns the currently loaded or active model ID.
  */
 export function getActiveModelId(): string {
-  return activeModelId
+  return localEngineManager.getActiveModelId() ?? activeModelId
 }
 
 /**
@@ -125,69 +95,8 @@ export async function getLocalLlmEngine(
   modelId: string = DEFAULT_MODEL_ID,
   onProgress?: (progress: ModelInitProgress) => void
 ): Promise<WebWorkerMLCEngine> {
-  // If engine already running with the requested model, reuse immediately
-  if (engineInstance && activeModelId === modelId) {
-    return engineInstance
-  }
-
-  // If already initializing, return the active promise to avoid duplicate downloads
-  if (initPromise) {
-    return initPromise
-  }
-
-  const gpuCheck = await checkWebGPUSupport()
-  if (!gpuCheck.supported) {
-    throw new Error(gpuCheck.reason || 'WebGPU is not supported on this device.')
-  }
-
-  initPromise = (async () => {
-    try {
-      // Terminate previous worker if model switched
-      if (workerInstance) {
-        workerInstance.terminate()
-        workerInstance = null
-        engineInstance = null
-      }
-
-      workerInstance = new Worker(
-        new URL('../workers/webLlmWorker.ts', import.meta.url),
-        { type: 'module' }
-      )
-
-      const engine = await CreateWebWorkerMLCEngine(
-        workerInstance,
-        modelId,
-        {
-          initProgressCallback: (report: InitProgressReport) => {
-            if (onProgress) {
-              onProgress({
-                text: report.text,
-                progress: Math.max(0, Math.min(1, report.progress || 0)),
-                timeElapsed: report.timeElapsed,
-              })
-            }
-          },
-        }
-      )
-
-      engineInstance = engine
-      activeModelId = modelId
-      return engine
-    } catch (err: unknown) {
-      // Clean up on failure
-      if (workerInstance) {
-        workerInstance.terminate()
-        workerInstance = null
-      }
-      engineInstance = null
-      const message = err instanceof Error ? err.message : 'Failed to initialize local AI model.'
-      throw new Error(message)
-    } finally {
-      initPromise = null
-    }
-  })()
-
-  return initPromise
+  activeModelId = modelId
+  return localEngineManager.getEngine(modelId, onProgress)
 }
 
 const SYSTEM_PROMPT = `You are BunKai's Reading Dictionary. Explain words, idioms, or sentences in 1-2 short, plain English sentences.
@@ -200,12 +109,12 @@ Return strict JSON:
  * Does not trigger any network download for uncached models.
  */
 export async function prewarmLocalLlm(): Promise<void> {
-  if (engineInstance || initPromise) return
+  if (localEngineManager.isReady()) return
   try {
     const gpu = await checkWebGPUSupport()
     if (!gpu.supported) return
     const modelId = await resolvePreferredModelId()
-    const cached = await hasModelInCache(modelId)
+    const cached = await localEngineManager.isCached(modelId)
     if (cached) {
       await getLocalLlmEngine(modelId)
     }
@@ -229,7 +138,7 @@ export async function explainWithLocalLlm(
   }
 
   const modelId = await resolvePreferredModelId()
-  const engine = await getLocalLlmEngine(modelId, onProgress)
+  activeModelId = modelId
 
   const userContent = targetWord
     ? `Word: "${targetWord}"\nSentence: "${text}"\nExplain "${targetWord}" in this sentence.`
@@ -240,12 +149,17 @@ export async function explainWithLocalLlm(
     { role: 'user' as const, content: userContent },
   ]
 
-  const completion = await engine.chat.completions.create({
-    messages,
-    temperature: 0.1,
-    max_tokens: 140,
-    response_format: { type: 'json_object' },
-  })
+  const completion = await localEngineManager.runExclusive(
+    modelId,
+    (engine) =>
+      engine.chat.completions.create({
+        messages,
+        temperature: 0.1,
+        max_tokens: 140,
+        response_format: { type: 'json_object' },
+      }),
+    onProgress,
+  )
 
   const rawReply = completion.choices[0]?.message?.content || ''
 
@@ -304,12 +218,6 @@ export async function explainWithLocalLlm(
  * Interrupts in-flight text generation if needed.
  */
 export async function interruptLocalLlm(): Promise<void> {
-  if (engineInstance) {
-    try {
-      await engineInstance.interruptGenerate()
-    } catch {
-      // Ignored if not generating
-    }
-  }
+  await localEngineManager.interrupt()
 }
 

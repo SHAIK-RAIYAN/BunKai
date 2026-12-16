@@ -108,3 +108,17 @@ Previous persistence only saved chapter hrefs for EPUB into `localStorage` and s
 - Debounced saving (300ms) during active scrolling + synchronous flushes on `pagehide` and `visibilitychange`.
 - Automatic migration path for legacy single-book storage.
 
+---
+
+## ADR 7: Browser-Only RAG ("Ask")
+
+### Context
+Readers want grounded Q&A, chapter summaries, study sets, and passage search over EPUB and PDF books without uploading documents to any backend server.
+
+### Decision
+- **Zero backend:** All extraction, chunking, embeddings (`@huggingface/transformers` + self-hosted `onnxruntime-web` WASM/WebGPU), BM25+ (`minisearch`), and vector search run in a dedicated browser Web Worker (`src/rag/engine/rag.worker.ts`) via Comlink.
+- **Additive IndexedDB v2:** `bunkai_storage` v2 adds `rag_docs`, `rag_parents`, `rag_chunks`, `rag_vectors`, `rag_summaries`, `chat_threads`, `chat_messages`, and `ai_secrets` with cascade deletion on book removal.
+- **Model & Privacy Architecture:** Supports on-device WebGPU (`LocalEngineManager` shared with Word Helper), free/BYO cloud providers directly from the browser after explicit per-provider consent, OpenRouter OAuth PKCE, WebCrypto key encryption (`memory` / `session` / non-extractable `device` / PBKDF2 `passphrase`), and opt-in `tesseract.js` OCR for scanned PDFs.
+- **Code-Splitting & Safety:** All RAG UI (`src/components/Ask/*`), Transformers.js, WebLLM, and OCR chunks are lazy-loaded; answers render through a safe Markdown AST parser without `dangerouslySetInnerHTML`.
+
+

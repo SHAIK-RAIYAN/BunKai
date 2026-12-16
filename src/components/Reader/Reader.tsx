@@ -6,6 +6,7 @@ import { useTheme } from '../../context/ThemeContext'
 import { findChapterIndex, flattenToc } from '../../lib/tocUtils'
 import type { EpubReadingMode } from '../../types'
 import { useSidebar } from '../Layout/SidebarContext'
+import { askLauncherState } from '../../rag/state/askLauncherState'
 
 interface ReaderProps {
   data: ArrayBuffer | Blob
@@ -293,6 +294,32 @@ export function Reader({
         isNavigatingRef.current = true
         const book = bookRef.current
 
+        if (targetHref.startsWith('epubcfi(')) {
+          lastLocationRef.current = targetHref
+          await renditionRef.current.display(targetHref)
+          setCurrentHref(targetHref)
+          updateAllRenditionThemes(currentThemeRef.current, lineHeightRef.current)
+          try {
+            renditionRef.current.annotations.highlight(
+              targetHref,
+              {},
+              () => {},
+              'bunkai-cite-flash',
+              { fill: 'currentColor', 'fill-opacity': '0.18' },
+            )
+            setTimeout(() => {
+              try {
+                renditionRef.current?.annotations.remove(targetHref, 'highlight')
+              } catch {
+                // Ignore annotation removal errors
+              }
+            }, 2500)
+          } catch {
+            // CFI may point to an element rather than a range; ignore silently
+          }
+          return
+        }
+
         // Normalize target HREF and extract fragment anchor if present
         const [cleanHref, anchor] = targetHref.split('#')
         let targetToDisplay = targetHref
@@ -332,8 +359,37 @@ export function Reader({
     }
 
     registerNavigation(handleEpubNavigation)
-    return () => registerNavigation(() => { })
-  }, [rendition, registerNavigation, setCurrentHref, updateAllRenditionThemes])
+
+    const pendingNav = askLauncherState.getSnapshot().pendingCitationNav
+    if (pendingNav && pendingNav.documentId === documentId) {
+      askLauncherState.clearPendingCitationNav()
+      void handleEpubNavigation(pendingNav.href)
+    }
+
+    const handleSelected = (cfiRange: string, contents: { window?: Window }) => {
+      try {
+        const text = contents?.window?.getSelection()?.toString()?.trim() ?? ''
+        if (text.length >= 3 && text.length <= 2000) {
+          askLauncherState.setPendingSelection({ text, locatorHref: cfiRange })
+        }
+      } catch {
+        // Ignore cross-frame selection errors
+      }
+    }
+    const handleClick = () => {
+      if (askLauncherState.getSnapshot().pendingSelection) {
+        askLauncherState.setPendingSelection(null)
+      }
+    }
+    rendition.on('selected', handleSelected)
+    rendition.on('click', handleClick)
+
+    return () => {
+      rendition.off('selected', handleSelected)
+      rendition.off('click', handleClick)
+      registerNavigation(() => { })
+    }
+  }, [rendition, documentId, registerNavigation, setCurrentHref, updateAllRenditionThemes])
 
   // 3. Dynamic Setting Updates: Theme changes in-place deterministically
   useEffect(() => {

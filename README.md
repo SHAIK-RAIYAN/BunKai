@@ -84,6 +84,11 @@ BunKai publishes structured, machine-readable product specifications following t
 - **AI Recommendation Benchmark:** [`docs/seo/AI_RECOMMENDATION_BENCHMARK.md`](docs/seo/AI_RECOMMENDATION_BENCHMARK.md)
 - **AI Search Strategy:** [`docs/seo/AI_SEARCH_DISCOVERABILITY.md`](docs/seo/AI_SEARCH_DISCOVERABILITY.md)
 
+### 6. Browser-Only "Ask" AI & Grounded RAG
+- **100% Client-Side Indexing & Hybrid Search**: Combines BM25+ (`minisearch`) and local dense embeddings (`Snowflake/snowflake-arctic-embed-xs` via Transformers.js) in a dedicated Web Worker with Reciprocal Rank Fusion (RRF) and spoiler guards.
+- **On-Device or Bring-Your-Own Provider**: Run locally via WebGPU (`LocalEngineManager`), or connect directly from your browser to Google Gemini, OpenRouter (OAuth PKCE or API key), Groq, Anthropic, OpenAI, or local Ollama/LM Studio servers.
+- **Grounded Citations & Book Tasks**: Inline clickable citations jump straight to EPUB CFIs or PDF pages; supports passage search (no LLM), chapter summaries, recaps, study sets (Markdown/CSV export), and opt-in scanned PDF OCR (`tesseract.js`).
+
 ---
 
 ## 🛠️ Tech Stack
@@ -194,7 +199,8 @@ npm run preview
 
 | Shortcut | Action |
 | --- | --- |
-| `Escape` | Close settings panel / Exit immersive reading mode |
+| `Escape` | Close Ask / Settings panel / Exit immersive reading mode |
+| `Ctrl + K` / `⌘ + K` | Toggle Ask panel in the reader |
 | `Arrow Right` / `Page Down` | Next page (EPUB paginated mode) |
 | `Arrow Left` / `Page Up` | Previous page (EPUB paginated mode) |
 | `Alt + Down` / `Page Down` | Jump to next page (PDF mode) |

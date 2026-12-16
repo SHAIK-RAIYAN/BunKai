@@ -58,6 +58,7 @@ Unlike conventional cloud-based document viewers that require uploading files to
 ### 2.6 Local-First Persistence & Privacy
 - **Zero Server Uploads:** Document Blobs never leave the browser.
 - **IndexedDB Storage:** Persists documents, SHA-256 content hashes, byte-level reading locations (EPUB CFIs and PDF page ratios), bookmarks, and active foreground reading time.
+- **Browser-Only Ask (RAG):** Book indexing and hybrid search run locally in a Web Worker. With on-device WebGPU models, nothing leaves your device; if you choose an external cloud AI provider, only your question and short matching excerpts are sent directly from your browser to that provider.
 - **Completion Celebration:** 3-state state machine (`not_completed` -> `pending` -> `consumed`) triggers lightweight particle confetti upon first returning to the library after completing a book.
 - **Offline Progressive Web App (PWA):** Service worker caches application assets for full offline operation.
 

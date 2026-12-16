@@ -1,0 +1,21 @@
+{
+  "epubEntries": [
+    {
+      "unit": { "index": 0, "href": "ch1.xhtml", "label": "Chapter One" },
+      "blocks": [
+        { "kind": "heading", "headingLevel": 2, "text": "The Harbor", "locator": { "kind": "epub", "cfi": "epubcfi(/6/2!/4/2)", "href": "ch1.xhtml", "spineIndex": 0 }, "source": "text" },
+        { "kind": "paragraph", "text": "Morning mist settled across the stone pier while the lanterns flickered out one by one. Sailors coiled thick hemp ropes beside wooden crates stacked for the northern voyage. Every crate carried a stamped brass tag listing its weight and destination port. The harbor master checked his ledger twice before signing the departure slip.", "locator": { "kind": "epub", "cfi": "epubcfi(/6/2!/4/4)", "href": "ch1.xhtml", "spineIndex": 0 }, "source": "text" },
+        { "kind": "paragraph", "text": "By noon the tide turned outward and the sails caught a steady western breeze. Gulls circled high above the masthead until the coastline faded into pale grey cloud. Nobody on deck spoke for the first hour as the ship cleared the outer breakwater.", "locator": { "kind": "epub", "cfi": "epubcfi(/6/2!/4/6)", "href": "ch1.xhtml", "spineIndex": 0 }, "source": "text" },
+        { "kind": "heading", "headingLevel": 3, "text": "Signals", "locator": { "kind": "epub", "cfi": "epubcfi(/6/2!/4/8)", "href": "ch1.xhtml", "spineIndex": 0 }, "source": "text" },
+        { "kind": "paragraph", "text": "At dusk the lookout raised two amber flags to confirm clear water ahead.", "locator": { "kind": "epub", "cfi": "epubcfi(/6/2!/4/10)", "href": "ch1.xhtml", "spineIndex": 0 }, "source": "text" },
+        { "kind": "footnote", "text": "Note: Amber flags indicated safe passage during fog.", "locator": { "kind": "epub", "cfi": "epubcfi(/6/2!/4/12)", "href": "ch1.xhtml", "spineIndex": 0 }, "source": "text" }
+      ]
+    },
+    {
+      "unit": { "index": 1, "href": "ch2.xhtml", "label": "Chapter Two" },
+      "blocks": [
+        { "kind": "paragraph", "text": "Three days later the crew spotted a jagged volcanic island on the eastern horizon.", "locator": { "kind": "epub", "cfi": "epubcfi(/6/4!/4/2)", "href": "ch2.xhtml", "spineIndex": 1 }, "source": "text" }
+      ]
+    }
+  ]
+}

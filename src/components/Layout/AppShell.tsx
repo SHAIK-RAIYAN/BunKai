@@ -4,6 +4,7 @@ import { Header } from '../UI/Header'
 import { Sidebar } from '../UI/Sidebar'
 import { useSidebar } from './SidebarContext'
 import { useTheme } from '../../context/ThemeContext'
+import { askLauncherState } from '../../rag/state/askLauncherState'
 import { AnimatedSettingsIcon } from '../UI/Icons'
 
 interface AppShellProps {
@@ -117,14 +118,31 @@ export function AppShell({
     }
   }, [isImmersive, exitReadingMode, enterReadingMode])
 
-  // Predictable Escape key handling:
-  // 1. If settings is open, close settings
-  // 2. If sidebar is open, close sidebar
-  // 3. If in reading mode, exit reading mode
+  // Predictable Escape & Ctrl/Cmd+K handling:
+  // 1. Ctrl/Cmd+K toggles Ask in the reader (ignored inside unrelated inputs)
+  // 2. Escape priority: Ask (if open) -> Settings -> Sidebar -> Immersive
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k' && showBackButton) {
+        const target = e.target as HTMLElement | null
+        const inInput =
+          target &&
+          (target.tagName === 'INPUT' ||
+            target.tagName === 'TEXTAREA' ||
+            target.isContentEditable)
+        const inAsk = Boolean(target?.closest('[aria-label="Ask about this book"], [aria-label="Ask"]'))
+        if (!inInput || inAsk) {
+          e.preventDefault()
+          askLauncherState.toggleAsk()
+        }
+        return
+      }
+
       if (e.key === 'Escape') {
-        if (settingsOpen) {
+        if (askLauncherState.getSnapshot().isOpen) {
+          e.preventDefault()
+          askLauncherState.closeAsk()
+        } else if (settingsOpen) {
           e.preventDefault()
           setSettingsOpen(false)
         } else if (isOpen) {
@@ -139,7 +157,7 @@ export function AppShell({
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [settingsOpen, isOpen, isImmersive, closeSidebar, exitReadingMode])
+  }, [showBackButton, settingsOpen, isOpen, isImmersive, closeSidebar, exitReadingMode])
 
   // Sync with browser native fullscreen exit (e.g. user pressed browser Esc or F11)
   useEffect(() => {

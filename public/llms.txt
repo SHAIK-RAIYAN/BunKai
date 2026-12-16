@@ -8,7 +8,7 @@ BunKai is a private, zero-installation browser-based document reader engineered 
 - **Virtualized PDF Engine:** Canvas virtualization via `@tanstack/react-virtual` with bounded memory for 1,000+ page documents. DPR capped at 2x. In-flight render cancellation.
 - **Color-Preserving PDF Dark Mode:** Analyzes PDF `OperatorList` and Current Transformation Matrix (CTM) to darken white backgrounds and text while displaying embedded photos, charts, and diagrams in 100% authentic RGB colors.
 - **Hands-Free Auto-Scroll:** Velocity-driven scrolling calibrated in exact pixels per second, independent of screen refresh rates (60Hz to 240Hz).
-- **100% Local-First Privacy:** Zero file telemetry, zero remote document uploads. All parsing and caching happen in browser memory and IndexedDB (`bunkai_storage`).
+- **100% Local-First Privacy:** Zero file telemetry, zero remote document uploads. All parsing, indexing, and caching happen in browser memory and IndexedDB (`bunkai_storage`). When using Ask with an optional cloud provider, only the question and short excerpts are sent directly from your browser; on-device models keep everything local.
 - **Offline PWA:** Installable Progressive Web App with service worker support.
 
 ## Public Web Resources

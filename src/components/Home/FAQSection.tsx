@@ -15,7 +15,7 @@ const FAQS: FAQItem[] = [
   {
     question: 'Are my books, PDFs, or reading notes uploaded to an external server?',
     answer:
-      'Never. BunKai is built on a strict local-first philosophy. Your documents and reading positions are stored directly in your browser’s private IndexedDB storage. Zero bytes of your book text, reading habits, or annotations are ever transmitted to any remote cloud server or analytics tracker.',
+      "Never. Your files and reading data stay in your browser's storage. If you use Ask with a cloud AI provider you choose, only your question and a few short excerpts needed for the answer are sent directly from your browser to that provider. With on-device models, nothing leaves your device.",
   },
   {
     question: 'How does the PDF image-preserving dark mode work without inverting photos?',

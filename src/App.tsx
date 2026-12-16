@@ -7,6 +7,7 @@ import { HomePage } from './components/Home/HomePage'
 import { WordHelper } from './components/ChatBot/WordHelper'
 import { usePersistence } from './hooks/usePersistence'
 import { updateDocumentMetadata } from './lib/db'
+import { askLauncherState } from './rag/state/askLauncherState'
 import type { DocumentMetadata, ReadingProgress, StoredDocument } from './types'
 
 const AppShell = lazy(() => import('./components/Layout/AppShell').then((m) => ({ default: m.AppShell })))
@@ -42,6 +43,32 @@ function AppContent() {
     loadAllDocuments().catch((err) => {
       console.warn('Failed to load initial library state:', err)
     })
+
+    const params = new URLSearchParams(window.location.search)
+
+    // Dev-only (?ragdebug=1) provider test hook
+    if (import.meta.env.DEV && params.get('ragdebug') === '1') {
+      void import('./rag/providers/debugHelper')
+        .then((mod) => mod.registerProviderDebugHook())
+        .catch(() => {})
+    }
+
+    // Handle OpenRouter OAuth PKCE callback if present in URL
+    if (params.get('oauth') === 'openrouter') {
+      const search = window.location.search
+      const cleanUrl = `${window.location.pathname}${window.location.hash}`
+      window.history.replaceState(null, '', cleanUrl)
+      void import('./rag/providers/oauth/openrouterPkce')
+        .then((mod) => mod.completeOpenRouterConnect(search))
+        .then((res) => {
+          if (!res.ok && res.error) {
+            console.warn('OpenRouter PKCE error:', res.error)
+          }
+        })
+        .catch((err) => {
+          console.warn('OpenRouter PKCE callback failed:', err)
+        })
+    }
   }, [loadAllDocuments])
 
   // Manage body scroll: allow scrolling on home page, isolate scroll inside reader & library
@@ -99,6 +126,16 @@ function AppContent() {
     },
     [loadDocument, getReadingProgress, addToast, setToc],
   )
+
+  // Cross-book citation navigation from Library or multi-book Ask
+  useEffect(() => {
+    return askLauncherState.subscribe(() => {
+      const pending = askLauncherState.getSnapshot().pendingCitationNav
+      if (pending && pending.documentId !== activeDocument?.metadata.id) {
+        void handleOpenDocument(pending.documentId)
+      }
+    })
+  }, [activeDocument?.metadata.id, handleOpenDocument])
 
   // Document imported from Library drag & drop
   const handleDocumentImported = useCallback(
