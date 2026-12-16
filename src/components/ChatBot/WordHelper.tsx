@@ -2,20 +2,26 @@ import {
   ArrowUp,
   BookOpen,
   Check,
+  ChevronDown,
   ChevronUp,
   Copy,
   Pause,
   Play,
   RotateCcw,
-  Search,
   Volume2,
   X,
 } from 'lucide-react'
-import { AnimatePresence, motion } from 'motion/react'
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react'
 import { useTheme } from '../../context/ThemeContext'
 import { askLauncherState } from '../../rag/state/askLauncherState'
-import { DynamicNumber } from '../UI/DynamicNumber'
 import {
   queryWordHelper,
   type WordDefinitionResult,
@@ -25,6 +31,7 @@ import type {
   ModelInitProgress,
   SentenceExplanationResult,
 } from '../../services/localLlmService.ts'
+import { DynamicNumber } from '../UI/DynamicNumber'
 
 export interface AutoScrollControlProps {
   isPlaying: boolean
@@ -44,10 +51,10 @@ interface Entry {
   response: WordHelperResponse
 }
 
-const SAMPLE_SUGGESTIONS = [
-  { label: 'Ephemeral', query: 'ephemeral' },
-  { label: 'Deferred the decision', query: 'The committee deferred the decision until Friday.' },
-  { label: 'Insensible to the charms', query: 'He was not insensible to the charms of society.' },
+const QUICK_EXAMPLES = [
+  { label: 'ephemeral', query: 'ephemeral' },
+  { label: 'not insensible to the charms', query: 'He was not insensible to the charms of society.' },
+  { label: 'deferred the decision', query: 'The committee deferred the decision until Friday.' },
 ]
 
 const SPEED_PRESETS = [
@@ -71,6 +78,7 @@ export function WordHelper({ autoScroll, extraLaunchers }: WordHelperProps = {})
         : next
     askLauncherState.setWordHelperOpen(resolved)
   }, [])
+
   const [isSpeedExpanded, setIsSpeedExpanded] = useState(false)
   const [input, setInput] = useState('')
   const [isLoading, setIsLoading] = useState(false)
@@ -78,7 +86,10 @@ export function WordHelper({ autoScroll, extraLaunchers }: WordHelperProps = {})
   const [entries, setEntries] = useState<Entry[]>([])
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [isPlayingAudio, setIsPlayingAudio] = useState(false)
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({})
 
+  const companionBarRef = useRef<HTMLDivElement | null>(null)
+  const panelRef = useRef<HTMLDivElement | null>(null)
   const launcherRef = useRef<HTMLButtonElement | null>(null)
   const speedHudRef = useRef<HTMLDivElement | null>(null)
   const inputRef = useRef<HTMLTextAreaElement | null>(null)
@@ -88,17 +99,16 @@ export function WordHelper({ autoScroll, extraLaunchers }: WordHelperProps = {})
   const { currentTheme } = useTheme()
   const isOled = currentTheme === 'oled'
   const isLight = currentTheme === 'light'
+  const reduceMotion = useReducedMotion()
 
-  // Focus management + pre-warm cached WebLLM engine when panel opens
+  // Focus input & silently prewarm cached local model when opened
   useEffect(() => {
     if (isOpen) {
-      setTimeout(() => inputRef.current?.focus(), 80)
+      setTimeout(() => inputRef.current?.focus(), 60)
       import('../../services/localLlmService.ts')
         .then((m) => m.prewarmLocalLlm())
         .catch(() => {})
     } else {
-      launcherRef.current?.focus()
-      // Stop any active audio when closed
       if (activeAudioRef.current) {
         activeAudioRef.current.pause()
         activeAudioRef.current = null
@@ -110,41 +120,45 @@ export function WordHelper({ autoScroll, extraLaunchers }: WordHelperProps = {})
     }
   }, [isOpen])
 
-  // Escape key closes panel
+  // Escape & outside-click close Word Helper unobtrusively
   useEffect(() => {
+    if (!isOpen) return
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
+      if (e.key === 'Escape') {
         e.preventDefault()
         setIsOpen(false)
+        launcherRef.current?.focus()
       }
     }
+    const handlePointerDown = (e: Event) => {
+      const target = e.target as Node | null
+      if (!target) return
+      if (panelRef.current?.contains(target)) return
+      if (companionBarRef.current?.contains(target)) return
+      setIsOpen(false)
+    }
     window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
+    document.addEventListener('pointerdown', handlePointerDown, true)
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown)
+      document.removeEventListener('pointerdown', handlePointerDown, true)
+    }
   }, [isOpen, setIsOpen])
 
-  // Collapse speed popover when clicking anywhere outside or pressing Escape
+  // Collapse speed popover when clicking outside or pressing Escape
   useEffect(() => {
     if (!isSpeedExpanded) return
-
     const handlePointerDown = (e: Event) => {
       if (speedHudRef.current && !speedHudRef.current.contains(e.target as Node)) {
         setIsSpeedExpanded(false)
       }
     }
-
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setIsSpeedExpanded(false)
-      }
+      if (e.key === 'Escape') setIsSpeedExpanded(false)
     }
-
-    const handleWindowBlur = () => {
-      setIsSpeedExpanded(false)
-    }
+    const handleWindowBlur = () => setIsSpeedExpanded(false)
 
     document.addEventListener('pointerdown', handlePointerDown, true)
-    document.addEventListener('mousedown', handlePointerDown, true)
-    document.addEventListener('touchstart', handlePointerDown, true)
     document.addEventListener('keydown', handleKeyDown)
     window.addEventListener('blur', handleWindowBlur)
 
@@ -159,8 +173,6 @@ export function WordHelper({ autoScroll, extraLaunchers }: WordHelperProps = {})
 
     return () => {
       document.removeEventListener('pointerdown', handlePointerDown, true)
-      document.removeEventListener('mousedown', handlePointerDown, true)
-      document.removeEventListener('touchstart', handlePointerDown, true)
       document.removeEventListener('keydown', handleKeyDown)
       window.removeEventListener('blur', handleWindowBlur)
       iframes.forEach((iframe) => {
@@ -173,7 +185,7 @@ export function WordHelper({ autoScroll, extraLaunchers }: WordHelperProps = {})
     }
   }, [isSpeedExpanded])
 
-  // Clean up audio on unmount
+  // Cleanup on unmount
   useEffect(() => {
     return () => {
       if (activeAudioRef.current) {
@@ -185,21 +197,31 @@ export function WordHelper({ autoScroll, extraLaunchers }: WordHelperProps = {})
       }
       import('../../services/localLlmService.ts')
         .then((m) => m.interruptLocalLlm())
-        .catch(() => { })
+        .catch(() => {})
     }
   }, [])
 
-  // Auto-scroll to bottom of entries only if already near bottom
+  // Auto-scroll results only when already near bottom
   useEffect(() => {
     const container = scrollContainerRef.current
     if (!container) return
-    const isNearBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 120
-    if (isNearBottom || entries.length <= 1) {
+    const dist = container.scrollHeight - container.scrollTop - container.clientHeight
+    if (dist < 100 || entries.length <= 1) {
       container.scrollTop = container.scrollHeight
     }
   }, [entries, isLoading, downloadProgress])
 
-  // Audio pronunciation playback
+  const fallbackSpeech = (word: string) => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      setIsPlayingAudio(true)
+      const utterance = new SpeechSynthesisUtterance(word)
+      utterance.rate = 0.92
+      utterance.onend = () => setIsPlayingAudio(false)
+      utterance.onerror = () => setIsPlayingAudio(false)
+      window.speechSynthesis.speak(utterance)
+    }
+  }
+
   const handlePlayAudio = useCallback((word: string, audioUrl?: string) => {
     if (activeAudioRef.current) {
       activeAudioRef.current.pause()
@@ -208,7 +230,6 @@ export function WordHelper({ autoScroll, extraLaunchers }: WordHelperProps = {})
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel()
     }
-
     if (audioUrl) {
       setIsPlayingAudio(true)
       const audio = new Audio(audioUrl)
@@ -228,28 +249,13 @@ export function WordHelper({ autoScroll, extraLaunchers }: WordHelperProps = {})
     }
   }, [])
 
-  const fallbackSpeech = (word: string) => {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      setIsPlayingAudio(true)
-      const utterance = new SpeechSynthesisUtterance(word)
-      utterance.rate = 0.9
-      utterance.onend = () => setIsPlayingAudio(false)
-      utterance.onerror = () => setIsPlayingAudio(false)
-      window.speechSynthesis.speak(utterance)
-    }
-  }
-
-  // Copy helper
   const handleCopy = useCallback((text: string, id: string) => {
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(text).then(() => {
-        setCopiedId(id)
-        setTimeout(() => setCopiedId(null), 1800)
-      })
-    }
+    navigator.clipboard?.writeText(text).then(() => {
+      setCopiedId(id)
+      setTimeout(() => setCopiedId(null), 1600)
+    })
   }, [])
 
-  // Submit query
   const handleSubmit = async (overrideText?: string) => {
     const query = (overrideText || input).trim()
     if (!query || isLoading) return
@@ -262,21 +268,16 @@ export function WordHelper({ autoScroll, extraLaunchers }: WordHelperProps = {})
       const response = await queryWordHelper(query, (progress) => {
         setDownloadProgress(progress)
       })
-
-      const newEntry: Entry = {
-        id: `entry-${Date.now()}`,
-        query,
-        response,
-      }
-      setEntries((prev) => [...prev, newEntry])
+      setEntries((prev) => [
+        ...prev,
+        { id: `entry-${Date.now()}`, query, response },
+      ])
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Could not complete lookup.'
-      const errorEntry: Entry = {
-        id: `err-${Date.now()}`,
-        query,
-        response: { type: 'error', message },
-      }
-      setEntries((prev) => [...prev, errorEntry])
+      const message = err instanceof Error ? err.message : 'Could not look that up.'
+      setEntries((prev) => [
+        ...prev,
+        { id: `err-${Date.now()}`, query, response: { type: 'error', message } },
+      ])
     } finally {
       setIsLoading(false)
       setDownloadProgress(null)
@@ -286,47 +287,50 @@ export function WordHelper({ autoScroll, extraLaunchers }: WordHelperProps = {})
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
-      handleSubmit()
+      void handleSubmit()
     }
   }
 
+  const toggleExpand = (id: string) => {
+    setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }))
+  }
+
+  const surfacePanel = isOled
+    ? 'bg-black/95 border-white/12 text-zinc-100 shadow-[0_20px_50px_rgba(0,0,0,0.9)]'
+    : isLight
+      ? 'bg-white/95 border-zinc-200 text-zinc-900 shadow-2xl'
+      : 'bg-zinc-950/95 border-zinc-800 text-zinc-100 shadow-2xl'
+
+  const headerBorder = isLight ? 'border-zinc-200/80' : 'border-white/10'
+  const divider = isLight ? 'border-zinc-200/70' : 'border-white/10'
+
   return (
     <>
-      {/* Floating Bottom Toolbar: Auto-Scroll Pill and Word Helper Launcher Side by Side */}
+      {/* Companion Toolbar: Auto-Scroll + Ask Launcher + Dictionary Launcher */}
       <div
+        ref={companionBarRef}
         className={`fixed right-4 sm:right-6 z-40 select-none flex items-center gap-2 ${
           autoScroll ? 'bottom-20 sm:bottom-16' : 'bottom-6'
         }`}
       >
         {autoScroll && (
           <div ref={speedHudRef} className="relative">
-            {/* Speed Configuration Popover */}
             <AnimatePresence>
               {isSpeedExpanded && (
                 <motion.div
-                  initial={{ opacity: 0, y: 8, scale: 0.95 }}
+                  initial={reduceMotion ? false : { opacity: 0, y: 8, scale: 0.96 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: 8, scale: 0.95 }}
+                  exit={reduceMotion ? undefined : { opacity: 0, y: 8, scale: 0.96 }}
                   transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
-                  className={`absolute bottom-full right-0 mb-3 w-64 p-4 rounded-xl border backdrop-blur-xl shadow-2xl ${
-                    isOled
-                      ? 'bg-black/95 border-white/15 text-zinc-100 shadow-[0_20px_50px_rgba(0,0,0,0.9)]'
-                      : isLight
-                        ? 'bg-white/95 border-zinc-200 text-zinc-900 shadow-xl'
-                        : 'bg-zinc-950/95 border-zinc-800 text-zinc-100 shadow-2xl'
-                  }`}
+                  className={`absolute bottom-full right-0 mb-3 w-64 p-4 rounded-xl border backdrop-blur-xl ${surfacePanel}`}
                 >
                   <div className="flex items-center justify-between mb-3">
-                    <span className="text-xs font-medium tracking-wide opacity-70">
-                      Auto-Scroll Speed
-                    </span>
+                    <span className="text-xs font-medium opacity-70">Auto-Scroll Speed</span>
                     <span className="text-xs font-mono tabular-nums font-semibold">
                       <DynamicNumber value={autoScroll.speed} suffix=" px/s" />
                     </span>
                   </div>
-
-                  {/* Slider: min 2px/s up to 150px/s */}
-                  <div className="mb-3.5">
+                  <div className="mb-3">
                     <input
                       type="range"
                       min="2"
@@ -336,40 +340,38 @@ export function WordHelper({ autoScroll, extraLaunchers }: WordHelperProps = {})
                       onChange={(e) =>
                         autoScroll.onSpeedChange(Math.max(2, Number(e.target.value)))
                       }
-                      className="w-full h-1.5 rounded-lg appearance-none cursor-pointer bg-zinc-200 dark:bg-zinc-700 accent-zinc-900 dark:accent-white"
-                      aria-label="Adjust auto-scroll speed"
+                      className={`w-full h-1.5 rounded-lg appearance-none cursor-pointer ${
+                        isLight ? 'bg-zinc-200 accent-zinc-900' : 'bg-zinc-800 accent-white'
+                      }`}
                     />
-                    <div className="flex justify-between items-center mt-1 text-[10px] font-mono opacity-50">
-                      <span>2 px/s</span>
-                      <span>150 px/s</span>
-                    </div>
                   </div>
-
-                  {/* Speed Presets */}
                   <div className="grid grid-cols-4 gap-1.5">
-                    {SPEED_PRESETS.map((preset) => (
-                      <button
-                        key={preset.label}
-                        onClick={() => autoScroll.onSpeedChange(preset.speed)}
-                        className={`py-1 rounded text-[11px] font-medium transition-transform active:scale-[0.97] transition-colors ${
-                          autoScroll.speed === preset.speed
-                            ? isLight
-                              ? 'bg-zinc-900 text-white'
-                              : 'bg-white/20 text-white'
-                            : isLight
-                              ? 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200'
-                              : 'bg-white/5 text-zinc-300 hover:bg-white/10'
-                        }`}
-                      >
-                        {preset.label}
-                      </button>
-                    ))}
+                    {SPEED_PRESETS.map((preset) => {
+                      const isActive = Math.abs(autoScroll.speed - preset.speed) < 5
+                      return (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() => autoScroll.onSpeedChange(preset.speed)}
+                          className={`py-1 rounded-md text-[11px] font-medium transition-colors active:scale-[0.96] ${
+                            isActive
+                              ? isLight
+                                ? 'bg-zinc-900 text-white'
+                                : 'bg-white text-zinc-950'
+                              : isLight
+                                ? 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200'
+                                : 'bg-white/5 text-zinc-300 hover:bg-white/10'
+                          }`}
+                        >
+                          {preset.label}
+                        </button>
+                      )
+                    })}
                   </div>
                 </motion.div>
               )}
             </AnimatePresence>
 
-            {/* Small Compact Auto-Scroll Pill */}
             <div
               className={`flex items-center h-10 rounded-full border shadow-lg backdrop-blur-md transition-colors ${
                 isOled
@@ -379,8 +381,8 @@ export function WordHelper({ autoScroll, extraLaunchers }: WordHelperProps = {})
                     : 'bg-zinc-950 text-zinc-300 border-zinc-800'
               }`}
             >
-              {/* Play / Pause Toggle Button without 'Auto' text */}
               <button
+                type="button"
                 onClick={autoScroll.onToggle}
                 className={`flex items-center gap-1.5 pl-3 pr-2 h-full rounded-l-full text-xs font-medium transition-colors ${
                   autoScroll.isPlaying
@@ -392,13 +394,8 @@ export function WordHelper({ autoScroll, extraLaunchers }: WordHelperProps = {})
                 aria-label={
                   autoScroll.isPlaying ? 'Pause automatic scrolling' : 'Start automatic scrolling'
                 }
-                title={
-                  autoScroll.isPlaying ? 'Pause auto-scroll' : 'Start auto-scroll'
-                }
+                title={autoScroll.isPlaying ? 'Pause auto-scroll' : 'Start auto-scroll'}
               >
-                
-
-                {/* Subtle Play / Pause icon */}
                 {autoScroll.isPlaying ? (
                   <Pause size={13} className="fill-current" />
                 ) : (
@@ -406,15 +403,10 @@ export function WordHelper({ autoScroll, extraLaunchers }: WordHelperProps = {})
                 )}
               </button>
 
-              {/* Vertical subtle divider */}
-              <div
-                className={`h-4 w-px ${
-                  isLight ? 'bg-zinc-200' : 'bg-white/10'
-                }`}
-              />
+              <div className={`h-4 w-px ${isLight ? 'bg-zinc-200' : 'bg-white/10'}`} />
 
-              {/* Small Up Arrow for popup of speed setting */}
               <button
+                type="button"
                 onClick={() => {
                   setIsSpeedExpanded((prev) => !prev)
                   if (!isSpeedExpanded) setIsOpen(false)
@@ -429,7 +421,7 @@ export function WordHelper({ autoScroll, extraLaunchers }: WordHelperProps = {})
                       : 'hover:bg-white/10'
                 }`}
                 aria-label="Auto-scroll speed settings"
-                title={`Speed: ${autoScroll.speed} px/s (Click to adjust)`}
+                title={`Speed: ${autoScroll.speed} px/s`}
               >
                 <ChevronUp
                   size={14}
@@ -442,19 +434,17 @@ export function WordHelper({ autoScroll, extraLaunchers }: WordHelperProps = {})
           </div>
         )}
 
-        {/* Extra Launchers (e.g., Ask) between Auto-Scroll and Word Helper */}
         {extraLaunchers}
 
-        {/* Word Helper Launcher Button (Side by side with scroll button) */}
         <motion.button
           ref={launcherRef}
+          type="button"
           onClick={() => {
             setIsOpen((prev) => !prev)
             if (!isOpen) setIsSpeedExpanded(false)
           }}
-          whileHover={{ scale: 1.03 }}
-          whileTap={{ scale: 0.97 }}
-          className={`flex items-center justify-center h-10 w-10 rounded-full border shadow-lg backdrop-blur-md transition-colors text-xs font-medium ${
+          whileTap={reduceMotion ? undefined : { scale: 0.96 }}
+          className={`flex items-center justify-center h-10 w-10 rounded-full border shadow-lg backdrop-blur-md transition-colors ${
             isOpen
               ? isLight
                 ? 'bg-zinc-900 text-white border-zinc-900'
@@ -465,198 +455,164 @@ export function WordHelper({ autoScroll, extraLaunchers }: WordHelperProps = {})
                   ? 'bg-white text-zinc-800 border-zinc-300 hover:border-zinc-400 hover:text-black'
                   : 'bg-zinc-950 text-zinc-300 border-zinc-800 hover:border-zinc-700 hover:text-white'
           }`}
-          aria-label={isOpen ? 'Close Word Helper' : 'Open Word Helper (Dictionary)'}
-          title="Word Helper (Dictionary & Reading Clarification)"
+          aria-label={isOpen ? 'Close Dictionary' : 'Open Dictionary'}
+          title="Dictionary (words & sentences)"
         >
-          {isOpen ? (
-            <X size={15} />
-          ) : (
-            <BookOpen size={15} />
-          )}
+          {isOpen ? <X size={15} /> : <BookOpen size={15} />}
         </motion.button>
       </div>
 
-      {/* Floating Editorial Dictionary Panel */}
+      {/* Compact Editorial Dictionary Popover */}
       <AnimatePresence>
         {isOpen && (
           <motion.div
-            initial={{ opacity: 0, y: 12, scale: 0.98 }}
+            ref={panelRef}
+            role="dialog"
+            aria-label="Dictionary"
+            initial={reduceMotion ? false : { opacity: 0, y: 10, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 12, scale: 0.98 }}
-            transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
-            className={`fixed sm:right-6 bottom-0 right-0 left-0 sm:left-auto w-full sm:w-[380px] h-[520px] max-h-[85vh] flex flex-col rounded-t-2xl sm:rounded-2xl border shadow-2xl backdrop-blur-xl overflow-hidden z-50 ${
+            exit={reduceMotion ? undefined : { opacity: 0, y: 10, scale: 0.98 }}
+            transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
+            className={`fixed right-0 left-0 bottom-0 sm:left-auto sm:right-6 w-full sm:w-[340px] max-h-[62dvh] sm:max-h-[420px] flex flex-col rounded-t-2xl sm:rounded-2xl border backdrop-blur-xl overflow-hidden z-50 ${
               autoScroll ? 'sm:bottom-28' : 'sm:bottom-20'
-            } ${isOled
-              ? 'bg-black/95 border-white/15 text-zinc-100'
-              : isLight
-                ? 'bg-white/95 border-zinc-200 text-zinc-900'
-                : 'bg-zinc-950/95 border-zinc-800 text-zinc-100'
-              }`}
+            } ${surfacePanel}`}
+            style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
           >
-            {/* Minimal Editorial Header */}
-            <div
-              className={`px-4 py-3 border-b flex items-center justify-between transition-colors ${isLight ? 'border-zinc-150 bg-zinc-50/50' : 'border-white/10 bg-white/[0.02]'
-                }`}
-            >
-              <div className="flex items-center">
-                <BookOpen size={15}  />
-              </div>
-
-              <div className="flex items-center gap-1">
+            {/* Quiet Header */}
+            <div className={`px-3.5 py-2.5 border-b flex items-center justify-between ${headerBorder}`}>
+              <span className="text-xs font-semibold tracking-tight">Dictionary</span>
+              <div className="flex items-center gap-0.5">
                 {entries.length > 0 && (
                   <button
+                    type="button"
                     onClick={() => setEntries([])}
-                    className="p-1.5 rounded opacity-50 hover:opacity-100 transition-opacity"
-                    title="Clear entries"
-                    aria-label="Clear entries"
+                    className="p-1.5 rounded-lg opacity-55 hover:opacity-100 transition-opacity"
+                    title="Clear"
+                    aria-label="Clear lookups"
                   >
                     <RotateCcw size={13} />
                   </button>
                 )}
                 <button
+                  type="button"
                   onClick={() => setIsOpen(false)}
-                  className="p-1.5 rounded opacity-50 hover:opacity-100 transition-opacity"
+                  className="p-1.5 rounded-lg opacity-55 hover:opacity-100 transition-opacity"
                   title="Close (Esc)"
-                  aria-label="Close Word Helper"
+                  aria-label="Close Dictionary"
                 >
-                  <X size={15} />
+                  <X size={14} />
                 </button>
               </div>
             </div>
 
-            {/* Scrollable Dictionary Content */}
+            {/* Body */}
             <div
               ref={scrollContainerRef}
-              className="flex-1 p-4 overflow-y-auto space-y-4 text-xs select-text"
+              className="flex-1 px-3.5 py-3 overflow-y-auto space-y-3.5 text-xs select-text"
             >
-              {/* Initial State */}
               {entries.length === 0 && !isLoading && (
-                <div className="h-full flex flex-col justify-center items-center text-center px-2 py-4">
-                  <p className="text-xs opacity-70 mb-4 max-w-xs font-serif leading-relaxed">
-                    Look up words, idioms, or sentences from your reading.
+                <div className="py-3 space-y-3">
+                  <p className="text-[12.5px] opacity-70 leading-relaxed">
+                    Look up a word, phrase, or sentence from your book.
                   </p>
-
-                  <div className="w-full space-y-1.5 text-left">
-                    <span className="text-[10px] font-mono uppercase tracking-wider opacity-40 px-1">
-                      Examples
-                    </span>
-                    {SAMPLE_SUGGESTIONS.map((item, idx) => (
+                  <div className="flex flex-wrap gap-1.5">
+                    {QUICK_EXAMPLES.map((item) => (
                       <button
-                        key={idx}
-                        onClick={() => handleSubmit(item.query)}
-                        className={`w-full px-3 py-2 rounded-lg text-left border transition-all text-xs flex items-center justify-between group active:scale-[0.99] ${isLight
-                          ? 'bg-zinc-50 border-zinc-200 hover:bg-zinc-100 hover:border-zinc-300'
-                          : 'bg-white/[0.03] border-white/10 hover:bg-white/[0.07] hover:border-white/20'
-                          }`}
+                        key={item.label}
+                        type="button"
+                        onClick={() => void handleSubmit(item.query)}
+                        className={`px-2.5 py-1 rounded-full text-[11px] transition-colors active:scale-[0.97] text-left max-w-full truncate ${
+                          isLight
+                            ? 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200'
+                            : 'bg-white/[0.06] text-zinc-300 hover:bg-white/[0.12]'
+                        }`}
                       >
-                        <span className="truncate opacity-85">{item.label}</span>
-                        <Search
-                          size={11}
-                          className="opacity-30 group-hover:opacity-70 transition-opacity ml-2 shrink-0"
-                        />
+                        {item.label}
                       </button>
                     ))}
                   </div>
                 </div>
               )}
 
-              {/* Entries Flow */}
-              {entries.map((entry) => (
-                <div key={entry.id} className="space-y-2">
-                  {/* User query indicator (minimal line) */}
-                  <div className="text-[11px] font-mono opacity-50 border-b pb-1 border-current/10">
-                    Query: <span className="font-sans font-medium opacity-100">{entry.query}</span>
-                  </div>
-
-                  {/* Render Response */}
-                  {renderDictionaryResponse(
-                    entry,
-                    isLight,
-                    copiedId,
-                    isPlayingAudio,
-                    handlePlayAudio,
-                    handleCopy
-                  )}
+              {entries.map((entry, idx) => (
+                <div
+                  key={entry.id}
+                  className={idx > 0 ? `pt-3 border-t ${divider}` : ''}
+                >
+                  <CompactEntry
+                    entry={entry}
+                    isLight={isLight}
+                    copied={copiedId === entry.id}
+                    isPlayingAudio={isPlayingAudio}
+                    expanded={Boolean(expandedIds[entry.id])}
+                    onToggleExpand={() => toggleExpand(entry.id)}
+                    onPlayAudio={handlePlayAudio}
+                    onCopy={(text) => handleCopy(text, entry.id)}
+                  />
                 </div>
               ))}
 
-              {/* Model Download & Initialization Progress State */}
               {downloadProgress && (
-                <div
-                  className={`p-3.5 rounded-xl border space-y-2.5 ${isLight
-                    ? 'bg-zinc-50 border-zinc-200'
-                    : 'bg-white/[0.04] border-white/10'
-                    }`}
-                >
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium">Initializing Local AI</span>
-                    <span className="font-mono text-[11px] tabular-nums opacity-70">
+                <div className="py-2 space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px] opacity-75">
+                    <span>Setting up offline lookup</span>
+                    <span className="font-mono tabular-nums">
                       {Math.round(downloadProgress.progress * 100)}%
                     </span>
                   </div>
-
-                  {/* Progress Bar */}
-                  <div className="w-full h-1.5 bg-current/10 rounded-full overflow-hidden">
+                  <div className="w-full h-1 bg-current/10 rounded-full overflow-hidden">
                     <div
-                      className={`h-full transition-all duration-200 ${isLight ? 'bg-zinc-900' : 'bg-white'
-                        }`}
+                      className={`h-full transition-[width] duration-200 ${
+                        isLight ? 'bg-zinc-900' : 'bg-white'
+                      }`}
                       style={{ width: `${Math.round(downloadProgress.progress * 100)}%` }}
                     />
                   </div>
-
-                  <p className="text-[11px] opacity-60 leading-relaxed">
-                    {downloadProgress.text || 'Loading model weights into browser cache...'}
-                  </p>
-                  <p className="text-[10px] opacity-40 font-mono">
-                    Initial download happens once. Subsequent reads run offline from cache.
-                  </p>
                 </div>
               )}
 
-              {/* Loading Spinner for Dictionary Lookups */}
               {isLoading && !downloadProgress && (
-                <div className="flex items-center gap-2 p-3 opacity-60 font-mono text-xs">
-                  <div className="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
-                  <span>Looking up definition...</span>
+                <div className="flex items-center gap-2 py-2 opacity-60 text-xs">
+                  <span className="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                  <span>Looking up…</span>
                 </div>
               )}
             </div>
 
-            {/* Input Form Footer */}
-            <div
-              className={`p-3 border-t transition-colors ${isLight ? 'border-zinc-150 bg-zinc-50/50' : 'border-white/10 bg-white/[0.02]'
-                }`}
-            >
+            {/* Minimal Input */}
+            <div className={`p-2.5 border-t ${headerBorder}`}>
               <div
-                className={`relative flex items-center rounded-xl border transition-all ${isLight
-                  ? 'bg-white border-zinc-300 focus-within:border-zinc-900'
-                  : 'bg-black/50 border-white/15 focus-within:border-white/40'
-                  }`}
+                className={`relative flex items-end rounded-xl border transition-colors ${
+                  isLight
+                    ? 'bg-white border-zinc-300 focus-within:border-zinc-900'
+                    : 'bg-black/40 border-white/15 focus-within:border-white/40'
+                }`}
               >
                 <textarea
                   ref={inputRef}
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   onKeyDown={handleKeyDown}
-                  placeholder="Type a word or paste a sentence..."
+                  placeholder="Word, phrase, or sentence…"
+                  aria-label="Word, phrase, or sentence"
                   rows={1}
-                  className="w-full py-2.5 pl-3 pr-9 bg-transparent resize-none outline-none text-xs leading-relaxed max-h-20"
-                  style={{ minHeight: '36px' }}
+                  className="w-full py-2 pl-3 pr-9 bg-transparent resize-none outline-none text-[16px] sm:text-[13px] leading-snug max-h-24"
                 />
                 <button
-                  onClick={() => handleSubmit()}
+                  type="button"
+                  onClick={() => void handleSubmit()}
                   disabled={!input.trim() || isLoading}
-                  className={`absolute right-1.5 p-1.5 rounded-lg transition-all disabled:opacity-20 disabled:cursor-not-allowed ${isLight
-                    ? 'bg-zinc-900 text-white hover:bg-black'
-                    : 'bg-white text-zinc-950 hover:bg-zinc-200'
-                    }`}
-                  aria-label="Search"
-                  title="Submit (Enter)"
+                  className={`absolute right-1.5 bottom-1.5 p-1.5 rounded-lg transition-transform active:scale-[0.96] disabled:opacity-20 disabled:cursor-not-allowed ${
+                    isLight
+                      ? 'bg-zinc-900 text-white hover:bg-black'
+                      : 'bg-white text-zinc-950 hover:bg-zinc-200'
+                  }`}
+                  aria-label="Look up"
+                  title="Look up (Enter)"
                 >
                   <ArrowUp size={13} />
                 </button>
               </div>
-
             </div>
           </motion.div>
         )}
@@ -665,182 +621,165 @@ export function WordHelper({ autoScroll, extraLaunchers }: WordHelperProps = {})
   )
 }
 
-function renderDictionaryResponse(
-  entry: Entry,
-  isLight: boolean,
-  copiedId: string | null,
-  isPlayingAudio: boolean,
-  onPlayAudio: (word: string, audioUrl?: string) => void,
-  onCopy: (text: string, id: string) => void
-) {
+function CompactEntry({
+  entry,
+  isLight,
+  copied,
+  isPlayingAudio,
+  expanded,
+  onToggleExpand,
+  onPlayAudio,
+  onCopy,
+}: {
+  entry: Entry
+  isLight: boolean
+  copied: boolean
+  isPlayingAudio: boolean
+  expanded: boolean
+  onToggleExpand: () => void
+  onPlayAudio: (word: string, audioUrl?: string) => void
+  onCopy: (text: string) => void
+}) {
   const resp = entry.response
 
-  // 1. Out of Scope Notice
-  if (resp.type === 'out-of-scope') {
-    return (
-      <div
-        className={`p-3 rounded-lg border text-xs leading-relaxed ${isLight
-          ? 'bg-zinc-50 border-zinc-200 text-zinc-700'
-          : 'bg-white/[0.03] border-white/10 text-zinc-300'
-          }`}
-      >
-        <span className="font-medium block mb-1">Scope note</span>
-        <p className="opacity-90">{resp.message}</p>
-      </div>
-    )
+  if (resp.type === 'out-of-scope' || resp.type === 'webgpu-unavailable' || resp.type === 'error') {
+    return <p className="text-[12.5px] opacity-75 leading-relaxed">{resp.message}</p>
   }
 
-  // 2. WebGPU Unavailable on Device
-  if (resp.type === 'webgpu-unavailable') {
-    return (
-      <div
-        className={`p-3 rounded-lg border text-xs leading-relaxed ${isLight
-          ? 'bg-zinc-50 border-zinc-200 text-zinc-700'
-          : 'bg-white/[0.03] border-white/10 text-zinc-300'
-          }`}
-      >
-        <span className="font-medium block mb-1">WebGPU Required for Sentences</span>
-        <p className="opacity-90">{resp.message}</p>
-      </div>
-    )
-  }
-
-  // 3. Error
-  if (resp.type === 'error') {
-    return (
-      <div
-        className={`p-3 rounded-lg border text-xs leading-relaxed ${isLight
-          ? 'bg-zinc-50 border-zinc-200 text-zinc-700'
-          : 'bg-white/[0.03] border-white/10 text-zinc-300'
-          }`}
-      >
-        <p className="opacity-90">{resp.message}</p>
-      </div>
-    )
-  }
-
-  // 4. Word Definition View
   if (resp.type === 'word-definition') {
     const data = resp.data as WordDefinitionResult
-    const copyText = `${data.word}${data.phonetic ? ` [${data.phonetic}]` : ''}: ${data.meanings
-      .map((m) => `(${m.partOfSpeech}) ${m.definitions.map((d) => d.definition).join(' ')}`)
-      .join('; ')}`
+    const allItems = data.meanings.flatMap((m) =>
+      m.definitions.slice(0, 2).map((d) => ({
+        pos: m.partOfSpeech,
+        definition: d.definition,
+      })),
+    )
+    const visible = expanded ? allItems : allItems.slice(0, 2)
+    const hasMore = allItems.length > 2
+    const copyText = `${data.word}${data.phonetic ? ` (${data.phonetic})` : ''}: ${allItems
+      .slice(0, 2)
+      .map((i) => `${i.pos} — ${i.definition}`)
+      .join(' ')}`
 
     return (
-      <div
-        className={`p-3.5 rounded-xl border space-y-2.5 ${isLight
-          ? 'bg-white border-zinc-200 shadow-xs'
-          : 'bg-white/[0.03] border-white/10 shadow-sm'
-          }`}
-      >
-        <div className="flex items-start justify-between border-b pb-2 border-inherit">
-          <div>
-            <div className="flex items-center gap-2">
-              <h4 className="text-sm font-serif font-bold tracking-tight capitalize">
-                {data.word}
-              </h4>
-              {data.phonetic && (
-                <span className="font-mono text-xs opacity-50">/{data.phonetic}/</span>
-              )}
-            </div>
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-baseline gap-2 min-w-0">
+            <h4 className="text-[15px] font-serif font-semibold capitalize truncate">
+              {data.word}
+            </h4>
+            {data.phonetic && (
+              <span className="text-[11px] font-mono opacity-50 shrink-0">
+                {data.phonetic}
+              </span>
+            )}
           </div>
-
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-0.5 shrink-0">
             <button
+              type="button"
               onClick={() => onPlayAudio(data.word, data.audioUrl)}
               disabled={isPlayingAudio}
-              className="p-1 rounded opacity-60 hover:opacity-100 transition-opacity"
-              title="Pronounce word"
+              className="p-1.5 rounded-lg opacity-55 hover:opacity-100 transition-opacity"
               aria-label="Pronounce word"
+              title="Pronounce"
             >
               <Volume2 size={13} className={isPlayingAudio ? 'animate-pulse' : ''} />
             </button>
             <button
-              onClick={() => onCopy(copyText, entry.id)}
-              className="p-1 rounded opacity-60 hover:opacity-100 transition-opacity"
-              title="Copy definition"
+              type="button"
+              onClick={() => onCopy(copyText)}
+              className="p-1.5 rounded-lg opacity-55 hover:opacity-100 transition-opacity"
               aria-label="Copy definition"
+              title="Copy"
             >
-              {copiedId === entry.id ? <Check size={13} /> : <Copy size={13} />}
+              {copied ? <Check size={13} /> : <Copy size={13} />}
             </button>
           </div>
         </div>
 
-        <div className="space-y-2">
-          {data.meanings.map((meaning, mIdx) => (
-            <div key={mIdx} className="space-y-1">
-              <span className="text-[10px] font-mono uppercase tracking-wider opacity-60 block">
-                {meaning.partOfSpeech}
+        <ul className="space-y-1.5">
+          {visible.map((item, i) => (
+            <li key={i} className="text-[13px] leading-relaxed">
+              <span className={`italic mr-1.5 ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>
+                {item.pos}
               </span>
-              <ul className="space-y-1 pl-1 list-none">
-                {meaning.definitions.map((def, dIdx) => (
-                  <li key={dIdx} className="leading-relaxed">
-                    <span className="opacity-90">{def.definition}</span>
-                    {def.example && (
-                      <p className="mt-0.5 text-[11px] italic opacity-60">
-                        “{def.example}”
-                      </p>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </div>
+              <span className="opacity-90">{item.definition}</span>
+            </li>
           ))}
-        </div>
+        </ul>
+
+        {hasMore && (
+          <button
+            type="button"
+            onClick={onToggleExpand}
+            className="inline-flex items-center gap-1 text-[11px] opacity-55 hover:opacity-90 pt-0.5"
+          >
+            <span>{expanded ? 'Show less' : `${allItems.length - 2} more meaning${allItems.length - 2 === 1 ? '' : 's'}`}</span>
+            <ChevronDown size={11} className={expanded ? 'rotate-180' : ''} />
+          </button>
+        )}
       </div>
     )
   }
 
-  // 5. Sentence / Context Explanation View
   if (resp.type === 'sentence-explanation') {
     const data = resp.data as SentenceExplanationResult
-    const copyText = `${data.targetWord ? `[${data.targetWord}] ` : ''}${data.simplifiedMeaning}`
+    const copyText = data.targetWord
+      ? `${data.targetWord}: ${data.simplifiedMeaning}`
+      : data.simplifiedMeaning
+    const hasDetails =
+      Boolean(data.contextualNuance) ||
+      Boolean(data.keyVocabulary && data.keyVocabulary.length > 0)
 
     return (
-      <div
-        className={`p-3.5 rounded-xl border space-y-2.5 ${isLight
-          ? 'bg-white border-zinc-200 shadow-xs'
-          : 'bg-white/[0.03] border-white/10 shadow-sm'
-          }`}
-      >
-        <div className="flex items-start justify-between border-b pb-2 border-inherit">
-          <span className="text-[10px] font-mono uppercase tracking-wider opacity-50">
-            {data.targetWord ? `Meaning of “${data.targetWord}”` : 'Plain Meaning'}
-          </span>
+      <div className="space-y-1.5">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            {data.targetWord ? (
+              <span className="text-[13px] font-serif font-semibold">
+                {data.targetWord}
+              </span>
+            ) : (
+              <p className="text-[12px] opacity-55 line-clamp-2 font-serif italic">
+                “{entry.query}”
+              </p>
+            )}
+          </div>
           <button
-            onClick={() => onCopy(copyText, entry.id)}
-            className="p-1 rounded opacity-60 hover:opacity-100 transition-opacity"
-            title="Copy explanation"
+            type="button"
+            onClick={() => onCopy(copyText)}
+            className="p-1 rounded-lg opacity-55 hover:opacity-100 shrink-0"
             aria-label="Copy explanation"
+            title="Copy"
           >
-            {copiedId === entry.id ? <Check size={13} /> : <Copy size={13} />}
+            {copied ? <Check size={13} /> : <Copy size={13} />}
           </button>
         </div>
 
-        <div className="space-y-1">
-          <p className="text-xs leading-relaxed font-medium opacity-95">
-            {data.simplifiedMeaning}
-          </p>
-          {data.contextualNuance && (
-            <p className="text-[11px] opacity-60 leading-relaxed italic">
-              {data.contextualNuance}
-            </p>
-          )}
-        </div>
+        <p className="text-[13px] leading-relaxed opacity-95">
+          {data.simplifiedMeaning}
+        </p>
 
-        {data.keyVocabulary && data.keyVocabulary.length > 0 && (
-          <div className="pt-2 border-t border-inherit space-y-1">
-            <span className="text-[10px] font-mono uppercase tracking-wider opacity-40">
-              Unfamiliar Vocabulary
-            </span>
-            <div className="space-y-0.5">
-              {data.keyVocabulary.map((vocab, vIdx) => (
-                <div key={vIdx} className="text-[11px] leading-relaxed">
-                  <span className="font-semibold">{vocab.word}: </span>
-                  <span className="opacity-80">{vocab.meaning}</span>
-                </div>
-              ))}
-            </div>
+        {hasDetails && (
+          <div>
+            <button
+              type="button"
+              onClick={onToggleExpand}
+              className="inline-flex items-center gap-1 text-[11px] opacity-55 hover:opacity-90"
+            >
+              <span>{expanded ? 'Hide notes' : 'More context'}</span>
+              <ChevronDown size={11} className={expanded ? 'rotate-180' : ''} />
+            </button>
+            {expanded && (
+              <div className="mt-1.5 space-y-1 text-[12px] opacity-75 leading-relaxed">
+                {data.contextualNuance && <p className="italic">{data.contextualNuance}</p>}
+                {data.keyVocabulary?.map((v, i) => (
+                  <p key={i}>
+                    <span className="font-medium opacity-100">{v.word}:</span> {v.meaning}
+                  </p>
+                ))}
+              </div>
+            )}
           </div>
         )}
       </div>
