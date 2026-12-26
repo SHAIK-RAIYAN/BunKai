@@ -10,7 +10,7 @@ import {
   checkAndMigrateLegacyBook,
   getStorageQuotaEstimate,
 } from '../lib/db'
-import { computeDocumentFingerprint, detectDocumentFormat } from '../lib/fingerprint'
+import { computeDocumentFingerprint, detectDocumentFormat, looksLikeHtmlFile } from '../lib/fingerprint'
 
 export function usePersistence() {
   const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null)
@@ -20,9 +20,32 @@ export function usePersistence() {
       file: File,
       customMetadata?: Partial<DocumentMetadata>,
     ): Promise<{ metadata: DocumentMetadata; isDuplicate: boolean; fileBlob: Blob }> => {
+      if (!file) {
+        throw new Error('No file selected. Choose an .epub or .pdf file to import.')
+      }
+      if (file.size === 0) {
+        throw new Error(
+          'This file is empty (0 bytes). If it is stored in a cloud drive, download it to your device first.',
+        )
+      }
+
       const format = await detectDocumentFormat(file, file.name)
       if (!format) {
-        throw new Error('Unsupported document format. Please provide an .epub or .pdf file.')
+        throw new Error('Unsupported document format. Please choose an .epub or .pdf file.')
+      }
+
+      try {
+        await file.slice(0, Math.min(16, file.size)).arrayBuffer()
+      } catch {
+        throw new Error(
+          'Could not read this file from your device. Save a local copy and try importing again.',
+        )
+      }
+
+      if (await looksLikeHtmlFile(file)) {
+        throw new Error(
+          'This file contains a webpage (HTML) instead of a real EPUB or PDF book.',
+        )
       }
 
       const fingerprint = await computeDocumentFingerprint(file)

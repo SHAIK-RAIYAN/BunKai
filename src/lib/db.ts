@@ -15,11 +15,42 @@ export function resetDBConnection(): void {
   dbPromise = null
 }
 
+export function formatIndexedDbError(err: unknown, fallback: string): Error {
+  if (err && typeof err === 'object') {
+    const name = 'name' in err ? String((err as { name: unknown }).name) : ''
+    const message = 'message' in err ? String((err as { message: unknown }).message) : ''
+    if (name === 'QuotaExceededError' || /quota/i.test(message)) {
+      return new Error('Browser storage is full. Remove an old book in Library and try again.')
+    }
+    if (name === 'NotReadableError') {
+      return new Error('Could not read this file from your device. Save a local copy and try importing again.')
+    }
+    if (name === 'DataCloneError') {
+      return new Error('Your browser could not store this file handle directly. Try saving the book to local storage first.')
+    }
+    if (name === 'VersionError') {
+      return new Error('A newer BunKai database already exists. Refresh this page to sync storage.')
+    }
+    if (message && message !== 'undefined') {
+      return err instanceof Error ? err : new Error(message)
+    }
+  }
+  return err instanceof Error ? err : new Error(fallback)
+}
+
 export function getDB(): Promise<IDBDatabase> {
   if (dbPromise) return dbPromise
 
+  if (typeof indexedDB === 'undefined') {
+    return Promise.reject(
+      new Error('Browser storage (IndexedDB) is unavailable in this browsing mode.'),
+    )
+  }
+
   dbPromise = new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, DB_VERSION)
+    let settled = false
+    let blockedTimer: ReturnType<typeof setTimeout> | null = null
 
     request.onupgradeneeded = (event) => {
       const db = (event.target as IDBOpenDBRequest).result
@@ -42,6 +73,8 @@ export function getDB(): Promise<IDBDatabase> {
     }
 
     request.onsuccess = () => {
+      settled = true
+      if (blockedTimer) clearTimeout(blockedTimer)
       const db = request.result
       db.onversionchange = () => {
         db.close()
@@ -50,41 +83,85 @@ export function getDB(): Promise<IDBDatabase> {
       resolve(db)
     }
     request.onerror = () => {
+      settled = true
+      if (blockedTimer) clearTimeout(blockedTimer)
       dbPromise = null
-      reject(request.error)
+      reject(formatIndexedDbError(request.error, 'Could not open local browser storage.'))
     }
     request.onblocked = () => {
       console.warn('BunKai IndexedDB upgrade blocked by open tabs.')
+      if (!blockedTimer) {
+        blockedTimer = setTimeout(() => {
+          if (!settled) {
+            dbPromise = null
+            reject(
+              new Error(
+                'Browser storage is busy in another BunKai tab. Close other BunKai tabs and try again.',
+              ),
+            )
+          }
+        }, 4000)
+      }
     }
   })
 
   return dbPromise
 }
 
-/**
- * Saves a document record to IndexedDB. Handles QuotaExceededError with friendly explanation.
- */
-export async function saveDocumentRecord(doc: StoredDocument): Promise<void> {
-  const db = await getDB()
+function putDocumentOnce(db: IDBDatabase, doc: StoredDocument): Promise<void> {
   return new Promise((resolve, reject) => {
     try {
       const tx = db.transaction([STORE_DOCS], 'readwrite')
       const store = tx.objectStore(STORE_DOCS)
       const request = store.put(doc)
 
-      request.onsuccess = () => resolve()
-      request.onerror = (e) => {
-        const error = (e.target as IDBRequest).error
-        if (error?.name === 'QuotaExceededError') {
-          reject(new Error('Browser storage quota exceeded. Please remove some existing documents to free up space.'))
-        } else {
-          reject(error || new Error('Failed to save document'))
-        }
+      let settled = false
+      const fail = (err: unknown) => {
+        if (settled) return
+        settled = true
+        reject(err)
+      }
+
+      request.onerror = () => fail(request.error || tx.error)
+      tx.onerror = () => fail(tx.error || request.error)
+      tx.onabort = () => fail(tx.error || request.error || new DOMException('Transaction aborted', 'AbortError'))
+      tx.oncomplete = () => {
+        if (settled) return
+        settled = true
+        resolve()
       }
     } catch (err) {
       reject(err)
     }
   })
+}
+
+/**
+ * Saves a document record to IndexedDB. Handles QuotaExceededError and transient File handles.
+ */
+export async function saveDocumentRecord(doc: StoredDocument): Promise<void> {
+  const db = await getDB()
+  try {
+    await putDocumentOnce(db, doc)
+  } catch (err) {
+    const name = err && typeof err === 'object' && 'name' in err ? String((err as { name: unknown }).name) : ''
+    if (name === 'DataCloneError' || name === 'NotReadableError') {
+      // Materialize File/Blob bytes when the browser cannot persist an OS file handle directly
+      const buf = await doc.fileBlob.arrayBuffer()
+      const clonedBlob = new Blob([buf], {
+        type:
+          doc.fileBlob.type ||
+          (doc.metadata.format === 'pdf' ? 'application/pdf' : 'application/epub+zip'),
+      })
+      try {
+        await putDocumentOnce(db, { ...doc, fileBlob: clonedBlob })
+        return
+      } catch (retryErr) {
+        throw formatIndexedDbError(retryErr, 'Failed to save document to browser storage.')
+      }
+    }
+    throw formatIndexedDbError(err, 'Failed to save document to browser storage.')
+  }
 }
 
 /**

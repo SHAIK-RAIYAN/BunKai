@@ -6,7 +6,7 @@ import { SidebarProvider, useSidebar } from './components/Layout/SidebarContext'
 import { HomePage } from './components/Home/HomePage'
 import { WordHelper } from './components/ChatBot/WordHelper'
 import { usePersistence } from './hooks/usePersistence'
-import { updateDocumentMetadata } from './lib/db'
+import { updateDocumentMetadata, formatIndexedDbError } from './lib/db'
 import { askLauncherState } from './rag/state/askLauncherState'
 import type { DocumentMetadata, ReadingProgress, StoredDocument } from './types'
 
@@ -158,7 +158,10 @@ function AppContent() {
         await handleOpenDocument(metadata.id)
       } catch (err: unknown) {
         console.error('Import error:', err)
-        const message = err instanceof Error ? err.message : 'Failed to import document'
+        const message =
+          typeof err === 'string' && err.trim()
+            ? err
+            : formatIndexedDbError(err, 'Could not import this document.').message
         addToast(message, 'error')
       }
     },
@@ -175,6 +178,7 @@ function AppContent() {
 
   // Back to Library
   const handleBackToLibrary = useCallback(() => {
+    askLauncherState.closeAsk()
     setActiveDocument(null)
     setInitialProgress(null)
     setToc([])
@@ -186,6 +190,7 @@ function AppContent() {
 
   // Back to Home
   const handleBackToHome = useCallback(() => {
+    askLauncherState.closeAsk()
     setActiveDocument(null)
     setInitialProgress(null)
     setToc([])

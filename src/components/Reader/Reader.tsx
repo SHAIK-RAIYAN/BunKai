@@ -190,9 +190,6 @@ export function Reader({
           }
         })
 
-        renditionInstance.themes.fontSize(`${fontSize}%`)
-        renditionInstance.themes.font(fontFamily)
-
         // Relocated Listener: update location text, percentage and chapter
         renditionInstance.on('relocated', (location: any) => {
           if (!active) return
@@ -245,6 +242,8 @@ export function Reader({
         }
 
         if (active) {
+          renditionInstance.themes.fontSize(`${fontSize}%`)
+          renditionInstance.themes.font(fontFamily)
           setRendition(renditionInstance)
           setIsRenderReady(true)
 

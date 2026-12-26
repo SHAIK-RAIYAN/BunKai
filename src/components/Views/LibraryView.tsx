@@ -9,7 +9,7 @@ import { DynamicNumber } from '../UI/DynamicNumber'
 import { AnimatedUploadIcon, AnimatedSearchIcon, AnimatedBookIcon } from '../UI/Icons'
 import { Confetti } from '../UI/Confetti'
 import { generatePdfThumbnail } from '../../lib/pdfThumbnail'
-import { updateDocumentMetadata } from '../../lib/db'
+import { updateDocumentMetadata, formatIndexedDbError } from '../../lib/db'
 import { askLauncherState } from '../../rag/state/askLauncherState'
 import type { RagDocRecord } from '../../rag/types'
 import { LibraryAiChip } from '../Ask/LibraryAiChip'
@@ -149,7 +149,10 @@ export function LibraryView({ onOpenDocument, onDocumentImported }: LibraryViewP
         .catch(() => {})
     } catch (err: unknown) {
       console.error('Import error:', err)
-      const message = err instanceof Error ? err.message : 'Failed to import document'
+      const message =
+        typeof err === 'string' && err.trim()
+          ? err
+          : formatIndexedDbError(err, 'Could not import this document.').message
       addToast(message, 'error')
     } finally {
       setIsImporting(false)

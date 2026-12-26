@@ -6,6 +6,8 @@ import App from './App.tsx'
 
 const rootEl = document.getElementById('root')
 const isStaticSeoPage = document.getElementById('seo-prerender') !== null
+const normalizedPath = window.location.pathname.replace(/\/+$/, '') || '/'
+const isHomeRoute = normalizedPath === '/' || normalizedPath === '/index.html'
 
 if (rootEl && !isStaticSeoPage) {
   const app = (
@@ -14,9 +16,12 @@ if (rootEl && !isStaticSeoPage) {
     </StrictMode>
   )
 
-  if (rootEl.hasChildNodes()) {
+  if (rootEl.hasChildNodes() && isHomeRoute) {
     hydrateRoot(rootEl, app)
   } else {
+    if (rootEl.hasChildNodes()) {
+      rootEl.innerHTML = ''
+    }
     createRoot(rootEl).render(app)
   }
 }
