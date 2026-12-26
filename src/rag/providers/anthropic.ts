@@ -272,7 +272,10 @@ export function createAnthropicAdapter(fetchImpl: typeof fetch = fetch): ChatAda
     if (!def) {
       return { ok: false, message: `Unknown provider: ${cfg.providerId}` }
     }
-    const model = cfg.modelId ?? def.suggestedModels[0]?.id ?? 'claude-haiku-4-5'
+    if (!apiKey) {
+      return { ok: false, message: 'Enter and save your API key first.' }
+    }
+    const model = cfg.modelId ?? def.suggestedModels[0]?.id ?? 'claude-haiku-5-5'
     try {
       await complete(
         {

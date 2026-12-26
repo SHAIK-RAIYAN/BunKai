@@ -83,13 +83,15 @@ class EngineClient {
       })
 
       const remote = Comlink.wrap<RagEngine>(worker)
-      await remote.init({
-        wasmPaths: ORT_WASM_PATHS,
-        preferWebGPU,
-        onEvent: Comlink.proxy((event: EngineEvent) => {
+      await remote.init(
+        {
+          wasmPaths: ORT_WASM_PATHS,
+          preferWebGPU,
+        },
+        Comlink.proxy((event: EngineEvent) => {
           this.emit(event)
         }),
-      })
+      )
 
       this.worker = worker
       this.proxy = remote

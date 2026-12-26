@@ -190,6 +190,15 @@ export function loadAiSettings(storage: StorageLike | undefined = defaultStorage
   }
 }
 
+const settingsListeners = new Set<() => void>()
+
+export function subscribeAiSettings(listener: () => void): () => void {
+  settingsListeners.add(listener)
+  return () => {
+    settingsListeners.delete(listener)
+  }
+}
+
 export function saveAiSettings(
   settings: AiSettingsV1,
   storage: StorageLike | undefined = defaultStorage(),
@@ -199,6 +208,13 @@ export function saveAiSettings(
     storage.setItem(AI_SETTINGS_STORAGE_KEY, JSON.stringify(settings))
   } catch {
     // Ignore storage write errors (e.g., private browsing quota)
+  }
+  for (const listener of settingsListeners) {
+    try {
+      listener()
+    } catch {
+      // Ignore subscriber errors
+    }
   }
 }
 

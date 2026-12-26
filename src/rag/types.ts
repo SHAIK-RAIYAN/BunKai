@@ -258,7 +258,10 @@ export interface EngineInfo {
 }
 
 export interface RagEngine {
-  init(opts: { wasmPaths: string; preferWebGPU: boolean; onEvent: (e: EngineEvent) => void }): Promise<EngineInfo>
+  init(
+    opts: { wasmPaths: string; preferWebGPU: boolean; onEvent?: (e: EngineEvent) => void },
+    onEvent?: (e: EngineEvent) => void,
+  ): Promise<EngineInfo>
   beginDocument(meta: BeginDocumentInput): Promise<void>
   appendBlocks(documentId: string, unit: RagUnitInput, blocks: Block[]): Promise<{ chunksSoFar: number }>
   finishChunking(documentId: string): Promise<{ chunkCount: number }>

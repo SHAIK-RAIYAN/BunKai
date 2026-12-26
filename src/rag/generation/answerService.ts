@@ -21,7 +21,9 @@ import type {
   AskScope,
   ChatMessageRecord,
   ChatThreadRecord,
+  RagChunkRecord,
   RagDocRecord,
+  RetrievedContextItem,
   SearchRequest,
   SearchResult,
 } from '../types.ts'
@@ -62,8 +64,16 @@ export interface AnswerServiceDeps {
   ) => Promise<ResolvedModelSelection | null>
   searchEngine?: (req: SearchRequest) => Promise<SearchResult>
   getDocMeta?: (documentId: string) => Promise<RagDocRecord | null>
+  getPassages?: (documentId: string, fromOrdinal: number, toOrdinal: number) => Promise<RagChunkRecord[]>
   createThreadFn?: (documentKey: string, firstQuestion: string) => Promise<ChatThreadRecord>
   appendMessageFn?: (msg: ChatMessageRecord) => Promise<void>
+}
+
+const OVERVIEW_QUERY_RE =
+  /\b(what\s+is\s+(?:this|the)\s+(?:book|pdf|document|story|paper|chapter|section|page|text|novel)\s+about|what(?:'s|\s+is)\s+(?:this|the)\s+(?:book|pdf|document)\b|explain\s+(?:to\s+me\s+|me\s+)?(?:what\s+)?(?:this|the)\s*(?:book|pdf|document|chapter|page)|main\s+(?:idea|ideas|topic|topics|theme|themes|point|points)|overview|summar(?:y|ize)\b|contents?\b)\b/i
+
+export function isOverviewQuestion(question: string): boolean {
+  return OVERVIEW_QUERY_RE.test(question)
 }
 
 function scopeToDocumentIds(scope: AskScope): string[] {
@@ -118,6 +128,12 @@ export async function runAskQuestion(
       return engine.search(req)
     })
   const getDocMetaFn = deps.getDocMeta ?? getRagDoc
+  const getPassagesFn =
+    deps.getPassages ??
+    (async (docId, fromOrdinal, toOrdinal) => {
+      const engine = await engineClient.getEngine()
+      return engine.getPassages(docId, fromOrdinal, toOrdinal)
+    })
   const createThreadFn = deps.createThreadFn ?? createThread
   const appendMessageFn = deps.appendMessageFn ?? appendMessage
 
@@ -226,6 +242,80 @@ export async function runAskQuestion(
     }
     booksById[id] = meta
     booksList.push(meta)
+  }
+
+  // Enrich broad book/PDF overview or "Page N" questions with opening/target passages
+  // so generic wording ("what is this book about?") never triggers false NOT_FOUND.
+  if (isOverviewQuestion(input.question) && (searchResult.relevance === 'none' || searchResult.items.length < 4)) {
+    const existingParents = new Set(
+      searchResult.items.map((it) => `${it.documentId}\u0000${it.parentOrdinal}`),
+    )
+    const fallbackItems: RetrievedContextItem[] = []
+    for (let i = 0; i < documentIds.length; i++) {
+      const id = documentIds[i]
+      const doc = docMetas[i]
+      if (!doc || doc.chunkCount === 0) continue
+
+      let fromOrd = 0
+      let toOrd = Math.min(doc.chunkCount - 1, 5)
+      const activeScope = input.scope
+      if (activeScope.kind === 'chapter' && activeScope.documentId === id) {
+        const unit = doc.units.find((u) => u.index === activeScope.unitIndex)
+        if (unit && unit.firstChunkOrdinal >= 0) {
+          fromOrd = unit.firstChunkOrdinal
+          toOrd = Math.min(unit.lastChunkOrdinal, fromOrd + 5)
+        }
+      } else if (activeScope.kind === 'upto' && activeScope.documentId === id) {
+        const allowed = doc.units.filter((u) => u.index <= activeScope.maxUnitIndex && u.lastChunkOrdinal >= 0)
+        const maxOrd = allowed.length > 0 ? Math.max(...allowed.map((u) => u.lastChunkOrdinal)) : doc.chunkCount - 1
+        toOrd = Math.min(maxOrd, 5)
+      } else {
+        const pageMatch = input.question.match(/\bpage\s+(\d+)\b/i)
+        if (pageMatch) {
+          const targetIdx = Math.max(0, Number(pageMatch[1]) - 1)
+          const unit = doc.units.find((u) => u.index === targetIdx)
+          if (unit && unit.firstChunkOrdinal >= 0) {
+            fromOrd = unit.firstChunkOrdinal
+            toOrd = Math.min(unit.lastChunkOrdinal, fromOrd + 5)
+          }
+        }
+      }
+
+      try {
+        const opening = await getPassagesFn(id, fromOrd, toOrd)
+        if (opening.length > 0) {
+          const parentGroups = new Map<number, RagChunkRecord[]>()
+          for (const chunk of opening) {
+            const arr = parentGroups.get(chunk.parentOrdinal) ?? []
+            arr.push(chunk)
+            parentGroups.set(chunk.parentOrdinal, arr)
+          }
+          for (const [pOrd, passages] of parentGroups.entries()) {
+            const key = `${id}\u0000${pOrd}`
+            if (existingParents.has(key)) continue
+            existingParents.add(key)
+            fallbackItems.push({
+              documentId: id,
+              parentOrdinal: pOrd,
+              passages,
+              hitOrdinals: passages.map((p) => p.ordinal),
+              score: 0.4,
+              tokenEstimate: passages.reduce((s, p) => s + p.tokenEstimate, 0),
+            })
+          }
+        }
+      } catch {
+        // Ignore if test stub doesn't back getPassages
+      }
+    }
+
+    if (fallbackItems.length > 0) {
+      searchResult = {
+        ...searchResult,
+        items: [...searchResult.items, ...fallbackItems],
+        relevance: searchResult.relevance === 'none' ? 'good' : searchResult.relevance,
+      }
+    }
   }
 
   if (searchResult.relevance === 'none' || searchResult.items.length === 0) {

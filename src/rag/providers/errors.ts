@@ -69,13 +69,39 @@ export function parseRetryAfterMs(headerValue: string | null | undefined): numbe
   return undefined
 }
 
+function extractReadableHttpError(rawBody: string, status: number): string {
+  const trimmed = (rawBody ?? '').trim()
+  if (!trimmed) return `HTTP ${status}`
+  if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(trimmed) as {
+        error?: { message?: string; status?: string } | string
+        message?: string
+      }
+      if (typeof parsed?.error === 'string' && parsed.error.trim()) {
+        return parsed.error.trim()
+      }
+      if (parsed?.error && typeof parsed.error === 'object' && typeof parsed.error.message === 'string') {
+        return parsed.error.message.trim()
+      }
+      if (typeof parsed?.message === 'string' && parsed.message.trim()) {
+        return parsed.message.trim()
+      }
+    } catch {
+      // Fall through to raw string
+    }
+  }
+  return trimmed
+}
+
 export function mapHttpError(
   status: number,
   bodyMessage: string,
   providerId: string,
   retryAfterHeader?: string | null,
 ): ProviderError {
-  const msg = redactSecrets(bodyMessage || `HTTP ${status}`)
+  const extracted = extractReadableHttpError(bodyMessage, status)
+  const msg = redactSecrets(extracted || `HTTP ${status}`)
   const lower = msg.toLowerCase()
   const retryAfterMs = parseRetryAfterMs(retryAfterHeader)
 

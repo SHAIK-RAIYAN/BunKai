@@ -337,6 +337,12 @@ export function createOpenAiCompatibleAdapter(fetchImpl: typeof fetch = fetch): 
       const rawId = item.id ?? item.name
       if (!rawId) continue
       const id = cfg.providerId === 'gemini' ? rawId.replace(/^models\//, '') : rawId
+      if (
+        cfg.providerId === 'gemini' &&
+        /^(embedding|text-embedding|gemini-embedding|imagen|veo|aqa|lyria)/i.test(id)
+      ) {
+        continue
+      }
       const isFreeOpenRouter =
         cfg.providerId === 'openrouter' &&
         (id.endsWith(':free') ||
@@ -347,6 +353,14 @@ export function createOpenAiCompatibleAdapter(fetchImpl: typeof fetch = fetch): 
         label: item.name && item.name !== id ? item.name : id,
         contextWindow: item.context_length ?? item.context_window,
         free: isFreeOpenRouter ? true : undefined,
+      })
+    }
+    if (cfg.providerId === 'gemini') {
+      out.sort((a, b) => {
+        const aFlash = /flash/i.test(a.id) ? 0 : 1
+        const bFlash = /flash/i.test(b.id) ? 0 : 1
+        if (aFlash !== bFlash) return aFlash - bFlash
+        return b.id.localeCompare(a.id)
       })
     }
     return out
@@ -360,6 +374,10 @@ export function createOpenAiCompatibleAdapter(fetchImpl: typeof fetch = fetch): 
     const def = getProviderDefinition(cfg.providerId, cfg)
     if (!def) {
       return { ok: false, message: `Unknown provider: ${cfg.providerId}` }
+    }
+    const requiresKey = def.auth.includes('api-key') && !def.auth.includes('none')
+    if (requiresKey && !apiKey) {
+      return { ok: false, message: 'Enter and save your API key first.' }
     }
     try {
       if (def.capabilities.listModels) {

@@ -55,6 +55,7 @@ export const PROVIDER_CATALOG: ProviderDefinition[] = [
     suggestedModels: [
       { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite', free: true },
       { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash', free: true },
+      { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash (Legacy)', free: true },
     ],
     capabilities: {
       streaming: true,

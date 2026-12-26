@@ -67,16 +67,20 @@ export class RagEngineImpl implements RagEngine {
   private cancelledDocs = new Set<string>()
   private loadedIndexes = new Map<string, LoadedDocIndex>()
 
-  async init(opts: {
-    wasmPaths: string
-    preferWebGPU: boolean
-    onEvent: (e: EngineEvent) => void
-  }): Promise<EngineInfo> {
-    this.onEvent = opts.onEvent
+  async init(
+    opts: {
+      wasmPaths: string
+      preferWebGPU: boolean
+      onEvent?: (e: EngineEvent) => void
+    },
+    onEventArg?: (e: EngineEvent) => void,
+  ): Promise<EngineInfo> {
+    const callback = onEventArg ?? opts.onEvent ?? (() => {})
+    this.onEvent = callback
     this.embedder.configure({
       wasmPaths: opts.wasmPaths,
       preferWebGPU: opts.preferWebGPU,
-      onEvent: opts.onEvent,
+      onEvent: callback,
     })
 
     return {
@@ -300,10 +304,14 @@ export class RagEngineImpl implements RagEngine {
       this.loadedIndexes.delete(documentId)
       this.onEvent({ type: 'status', documentId, status: 'ready' })
     } catch (err) {
+      const detail =
+        err instanceof Error && err.message && err.message !== 'Embedding failed.'
+          ? `: ${err.message}`
+          : ''
       const engineErr =
         err instanceof EngineError
           ? err
-          : new EngineError('EMBED_BACKEND_FAILED', 'Embedding failed.', true, err)
+          : new EngineError('EMBED_BACKEND_FAILED', `Embedding failed${detail}.`, true, err)
       const latest = await getRagDoc(documentId)
       if (latest) {
         latest.status = 'failed'

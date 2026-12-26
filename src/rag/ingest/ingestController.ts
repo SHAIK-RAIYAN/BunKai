@@ -6,7 +6,7 @@
  */
 
 import { EMBEDDING_PRESETS } from '../config.ts'
-import { getRagDoc, clearRagData } from '../db/ragDb.ts'
+import { getRagDoc, putRagDoc, clearRagData } from '../db/ragDb.ts'
 import { getDocumentRecord } from '../../lib/db.ts'
 import { loadAiSettings, updateAiSettings } from '../providers/settings.ts'
 import { detectCapabilities, getTierConfig } from '../device/capabilities.ts'
@@ -274,13 +274,14 @@ class IngestController {
               })
             },
           })
-          // Ensure title/lang/skippedUnits are reflected
+          // Persist title/lang/skippedUnits before finishChunking reads getRagDoc
           const doc = await getRagDoc(documentId)
           if (doc) {
             doc.title = res.title
             doc.author = res.author
             doc.lang = res.lang
             doc.skippedUnits = res.skippedUnits
+            await putRagDoc(doc)
           }
         } else {
           const res = await extractPdfUnits(stored.metadata, stored.fileBlob, {
@@ -300,6 +301,7 @@ class IngestController {
             doc.lang = res.lang
             doc.scannedPages = res.scannedPages
             doc.skippedUnits = res.skippedUnits
+            await putRagDoc(doc)
           }
         }
 
@@ -325,7 +327,12 @@ class IngestController {
         this.updateSnapshot(documentId, { status: 'none', stage: 'idle', done: 0, total: 0 })
         return
       }
-      const message = err instanceof Error ? err.message : 'Preparation failed.'
+      const message =
+        err instanceof Error && err.message
+          ? err.message
+          : typeof err === 'string' && err
+            ? err
+            : 'Preparation failed.'
       this.updateSnapshot(documentId, {
         status: 'failed',
         stage: 'idle',
