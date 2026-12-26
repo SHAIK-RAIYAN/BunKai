@@ -10,7 +10,9 @@ import type { RagDocRecord } from '../../rag/types'
 export function useIndexStatus(documentId: string | null) {
   const [doc, setDoc] = useState<RagDocRecord | null>(null)
   const [allReadyDocs, setAllReadyDocs] = useState<RagDocRecord[]>([])
-  const [snapshot, setSnapshot] = useState<IngestProgressSnapshot | null>(null)
+  const [snapshot, setSnapshot] = useState<IngestProgressSnapshot | null>(() =>
+    documentId ? (ingestController.getSnapshot(documentId) ?? null) : null,
+  )
 
   const refresh = useCallback(async () => {
     try {
@@ -27,6 +29,8 @@ export function useIndexStatus(documentId: string | null) {
 
   useEffect(() => {
     let active = true
+    setSnapshot(documentId ? (ingestController.getSnapshot(documentId) ?? null) : null)
+
     void Promise.all([
       documentId ? getRagDoc(documentId) : Promise.resolve(null),
       getAllRagDocs(),
@@ -71,40 +75,66 @@ export function useIndexStatus(documentId: string | null) {
 
   const prepare = useCallback(async () => {
     if (!documentId) return
-    await ingestController.prepare(documentId)
-    await refresh()
+    try {
+      await ingestController.prepare(documentId)
+    } catch {
+      // ingestController records failure on snapshot & rag_docs; refresh below exposes error details
+    } finally {
+      await refresh()
+    }
   }, [documentId, refresh])
 
   const pause = useCallback(async () => {
     if (!documentId) return
-    await ingestController.pause(documentId)
-    await refresh()
+    try {
+      await ingestController.pause(documentId)
+    } finally {
+      await refresh()
+    }
   }, [documentId, refresh])
 
   const resume = useCallback(async () => {
     if (!documentId) return
-    await ingestController.resume(documentId)
-    await refresh()
+    try {
+      await ingestController.resume(documentId)
+    } catch {
+      // Failure recorded on snapshot & rag_docs
+    } finally {
+      await refresh()
+    }
   }, [documentId, refresh])
 
   const cancel = useCallback(async () => {
     if (!documentId) return
-    await ingestController.cancel(documentId)
-    setSnapshot(null)
-    await refresh()
+    try {
+      await ingestController.cancel(documentId)
+      setSnapshot(null)
+    } finally {
+      await refresh()
+    }
   }, [documentId, refresh])
 
   const rebuild = useCallback(async () => {
     if (!documentId) return
-    await ingestController.cancel(documentId)
-    await ingestController.prepare(documentId)
-    await refresh()
+    try {
+      await ingestController.cancel(documentId)
+      await ingestController.prepare(documentId)
+    } catch {
+      // Failure recorded on snapshot & rag_docs
+    } finally {
+      await refresh()
+    }
   }, [documentId, refresh])
 
   const enableOcr = useCallback(async () => {
     if (!documentId) return
-    await ingestController.runOcr(documentId)
-    await refresh()
+    try {
+      await ingestController.runOcr(documentId)
+    } catch {
+      // Failure recorded on snapshot & rag_docs
+    } finally {
+      await refresh()
+    }
   }, [documentId, refresh])
 
   const effectiveStatus = snapshot?.status ?? doc?.status ?? 'none'

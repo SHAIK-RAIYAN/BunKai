@@ -73,7 +73,22 @@ export function AskPanel({ isImmersive = false }: AskPanelProps) {
   const [contextModalMsg, setContextModalMsg] = useState<ChatMessageRecord | null>(null)
   const [scopeMenuOpen, setScopeMenuOpen] = useState(false)
   const [searchOnlyMode, setSearchOnlyMode] = useState(false)
+  const [prevDefaultKey, setPrevDefaultKey] = useState<string>(() =>
+    settings.models.default
+      ? `${settings.models.default.providerId}::${settings.models.default.modelId}`
+      : '',
+  )
   const [composerSeed, setComposerSeed] = useState<{ id: number; text: string } | null>(null)
+
+  const currentDefaultKey = settings.models.default
+    ? `${settings.models.default.providerId}::${settings.models.default.modelId}`
+    : ''
+  if (currentDefaultKey !== prevDefaultKey) {
+    setPrevDefaultKey(currentDefaultKey)
+    if (currentDefaultKey) {
+      setSearchOnlyMode(false)
+    }
+  }
 
   useEffect(() => {
     const onResize = () => setIsMobile(window.innerWidth < 640)
@@ -261,6 +276,7 @@ export function AskPanel({ isImmersive = false }: AskPanelProps) {
           isLibraryMode={documentId === null}
           isReady={isReady}
           isPreparing={indexStatus.isPreparing}
+          hasAiModel={!effectiveSearchOnly}
           onAskPrompt={(q) =>
             effectiveSearchOnly ? void searchPassagesOnly(q) : void askQuestion(q)
           }
@@ -269,10 +285,13 @@ export function AskPanel({ isImmersive = false }: AskPanelProps) {
               ? (kind) => void runBookTask(kind)
               : undefined
           }
-          onPrefillFind={() => setComposerSeed({ id: Date.now(), text: 'Find passages about ' })}
+          onPrefillFind={(prefix = 'Find passages about ') =>
+            setComposerSeed({ id: Date.now(), text: prefix })
+          }
           onPassageSearch={() =>
             void searchPassagesOnly(currentUnitLabel || bookTitle)
           }
+          onOpenSettings={onOpenAiSettings}
           onPrepare={
             documentId && !isReady && !indexStatus.isPreparing
               ? () => void indexStatus.prepare()

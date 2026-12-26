@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { useTheme } from '../../context/ThemeContext'
 import type { IngestProgressSnapshot } from '../../rag/ingest/ingestController'
 import type { RagDocRecord } from '../../rag/types'
-import { DynamicNumber } from '../UI/DynamicNumber'
 import { getAskSurfaceClasses } from './themeTokens'
 
 interface AskStatusStripProps {
@@ -75,7 +74,7 @@ export function AskStatusStrip({
               <span className="truncate font-medium">
                 Preparing your book{' '}
                 <span className={`font-mono text-[11px] tabular-nums ${s.muted}`}>
-                  <DynamicNumber value={percent} suffix="%" />
+                  {percent}%
                 </span>
               </span>
             </button>
@@ -129,10 +128,17 @@ export function AskStatusStrip({
         )}
 
         {!isPreparing && effectiveStatus === 'failed' && (
-          <>
-            <span className="truncate text-rose-600 dark:text-rose-400">
-              Something went wrong preparing this book
-            </span>
+          <div className="w-full flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <div className="text-rose-600 dark:text-rose-400 font-medium">
+                Couldn&apos;t prepare this book
+              </div>
+              {(snapshot?.error || doc?.error?.message) && (
+                <p className={`text-[11px] mt-0.5 leading-snug ${s.muted}`}>
+                  {snapshot?.error || doc?.error?.message}
+                </p>
+              )}
+            </div>
             <button
               type="button"
               onClick={onPrepare}
@@ -140,7 +146,7 @@ export function AskStatusStrip({
             >
               Try again
             </button>
-          </>
+          </div>
         )}
 
         {!isPreparing && needsOcrNotice && doc && onEnableOcr && (

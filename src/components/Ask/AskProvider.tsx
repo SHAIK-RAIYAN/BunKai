@@ -26,6 +26,7 @@ import {
   getSpoilerGuard,
   loadAiSettings,
   setSpoilerGuard as persistSpoilerGuard,
+  subscribeAiSettings,
   updateAiSettings,
   type AiSettingsV1,
 } from '../../rag/providers/settings'
@@ -112,6 +113,13 @@ export function AskProvider({
     }
   }, [settings])
 
+  // Sync settings updates from AiSettingsSheet without requiring page reload
+  useEffect(() => {
+    return subscribeAiSettings(() => {
+      setSettings(loadAiSettings())
+    })
+  }, [])
+
   // Load threads when documentKey changes
   useEffect(() => {
     let active = true
@@ -144,6 +152,24 @@ export function AskProvider({
     async (question: string) => {
       const trimmed = question.trim()
       if (!trimmed || state.streaming) return
+
+      // If user chose a cloud model in Settings before consenting to external excerpts, prompt now.
+      if (!activeSelection && settings.models.default && !settings.onDeviceOnly) {
+        const ref = settings.models.default
+        const def = getProviderDefinition(ref.providerId, settings.providers[ref.providerId])
+        const cfg = settings.providers[ref.providerId]
+        const isCloud = def && def.adapter !== 'webllm' && def.adapter !== 'chrome-prompt'
+        if (isCloud && !cfg?.consentGiven) {
+          setPendingConsent({
+            providerId: ref.providerId,
+            modelId: ref.modelId,
+            displayName: def.displayName,
+            privacyNote: def.privacyNote,
+            termsUrl: def.termsUrl,
+          })
+          return
+        }
+      }
 
       const scope: AskScope =
         state.scope ??
@@ -183,10 +209,14 @@ export function AskProvider({
       }
     },
     [
+      activeSelection,
       documentId,
       documentKey,
       focusContext,
       indexStatus.allReadyDocs,
+      settings.models.default,
+      settings.onDeviceOnly,
+      settings.providers,
       spoilerGuard,
       state.activeThreadId,
       state.messages,
