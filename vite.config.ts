@@ -10,14 +10,23 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'mask-icon.svg'],
+      includeAssets: [
+        'favicon.ico',
+        'favicon-16x16.png',
+        'favicon-32x32.png',
+        'favicon-48x48.png',
+        'apple-touch-icon.png',
+        'mask-icon.svg',
+        'pwa-192x192.png',
+        'pwa-512x512.png',
+      ],
       manifest: {
         name: 'BunKai',
         short_name: 'BunKai',
         description: 'A production-grade, high-performance EPUB & PDF reading platform.',
         theme_color: '#000000',
         background_color: '#000000',
-        display: 'standalone',
+        display: 'browser',
         icons: [
           {
             src: '/pwa-192x192.png',

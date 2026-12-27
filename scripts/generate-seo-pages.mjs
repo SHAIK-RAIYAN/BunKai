@@ -721,17 +721,25 @@ function renderPage(templateHtml, page, ssrHtml = '') {
 
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="BunKai" />
+    <meta property="og:locale" content="en_US" />
     <meta property="og:url" content="${canonicalUrl}" />
     <meta property="og:title" content="${page.title}" />
     <meta property="og:description" content="${page.description}" />
-    <meta property="og:image" content="${BASE_URL}/Bunkai-Chi-logo.png" />
+    <meta property="og:image" content="${BASE_URL}/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="BunKai — Read without noise. Private in-browser EPUB and PDF reader." />
 
-    <!-- Twitter -->
+    <!-- Twitter / X -->
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:site" content="@shaikraiyan2005" />
+    <meta name="twitter:creator" content="@shaikraiyan2005" />
     <meta name="twitter:url" content="${canonicalUrl}" />
     <meta name="twitter:title" content="${page.title}" />
     <meta name="twitter:description" content="${page.description}" />
-    <meta name="twitter:image" content="${BASE_URL}/Bunkai-Chi-logo.png" />
+    <meta name="twitter:image" content="${BASE_URL}/og-image.png" />
+    <meta name="twitter:image:alt" content="BunKai — Read without noise. Private in-browser EPUB and PDF reader." />
   `
 
   if (!isSpaRoot) {
@@ -754,7 +762,7 @@ function renderPage(templateHtml, page, ssrHtml = '') {
     <div class="seo-container" id="seo-prerender">
       <header class="seo-header">
         <a href="/" class="seo-logo">
-          <img src="/Bunkai-Chi-logo.png" alt="BunKai Logo" width="32" height="32" style="border-radius:6px;" />
+          <img src="/pwa-192x192.png" alt="BunKai Logo" width="32" height="32" style="border-radius:6px;" />
           <span>BunKai</span>
         </a>
         ${page.badge ? `<div class="seo-badge">${page.badge}</div>` : ''}
